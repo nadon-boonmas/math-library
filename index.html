@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Math Library Hub — คลังเอกสารคณิตศาสตร์</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700&family=Noto+Serif+Thai:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://fastly.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+<style>
+:root{
+  --bg:#f4f6fc; --surface:#ffffff; --surface-2:#f8f9fd; --text:#1c2333; --muted:#5d6678;
+  --line:#e3e7f1; --primary:#4338ca; --primary-2:#6366f1; --primary-soft:#eef0ff;
+  --accent:#f59e0b; --danger:#dc2626; --success:#059669; --shadow:0 8px 28px rgba(28,35,51,.08);
+  --radius:14px;
+}
+html.dark{
+  --bg:#0f1420; --surface:#181f2e; --surface-2:#1f2738; --text:#e8ebf3; --muted:#9aa3b8;
+  --line:#2b3448; --primary:#818cf8; --primary-2:#a5b4fc; --primary-soft:#262c4a;
+  --shadow:0 8px 28px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:'Noto Sans Thai',system-ui,-apple-system,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);line-height:1.6}
+h1,h2,h3{font-family:'Noto Serif Thai','Noto Sans Thai',serif;line-height:1.35;margin:0 0 .5rem}
+p{margin:0 0 .6rem}
+button{font-family:inherit;cursor:pointer}
+.container{max-width:1120px;margin:0 auto;padding:0 20px}
+.container.narrow{max-width:760px}
+
+.topbar{position:sticky;top:0;z-index:50;background:var(--surface);border-bottom:1px solid var(--line);box-shadow:0 2px 10px rgba(20,30,60,.05)}
+.topbar-inner{display:flex;align-items:center;gap:18px;padding:12px 20px;max-width:1120px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text)}
+.brand-mark{width:42px;height:42px;border-radius:12px;background:linear-gradient(135deg,var(--primary),var(--primary-2));color:#fff;display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;font-family:'Noto Serif Thai',serif}
+.brand-text{display:flex;flex-direction:column;line-height:1.2}
+.brand-text strong{font-size:16px}
+.brand-text small{font-size:12px;color:var(--muted)}
+.nav{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+.nav a{text-decoration:none;color:var(--muted);padding:8px 13px;border-radius:10px;font-size:14px;font-weight:500}
+.nav a:hover{background:var(--primary-soft);color:var(--primary)}
+.nav a.active{background:var(--primary-soft);color:var(--primary);font-weight:600}
+.icon-btn{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;width:38px;height:38px;font-size:17px}
+.icon-btn:hover{background:var(--primary-soft)}
+
+.view{display:none;padding:28px 0 60px}
+.view.active{display:block}
+.hero{background:linear-gradient(135deg,var(--primary) 0%,var(--primary-2) 100%);color:#fff;border-radius:var(--radius);padding:34px 30px;margin-bottom:26px;box-shadow:var(--shadow)}
+.hero h1{font-size:28px;color:#fff}
+.hero p{color:rgba(255,255,255,.88);max-width:640px}
+.hero .btn{margin-top:8px}
+
+.btn{display:inline-flex;align-items:center;gap:8px;border:none;border-radius:10px;padding:10px 18px;font-size:14px;font-weight:600;background:var(--surface-2);color:var(--text);border:1px solid var(--line)}
+.btn:hover{border-color:var(--primary)}
+.btn.primary{background:var(--primary);color:#fff;border-color:var(--primary)}
+.btn.primary:hover{background:var(--primary-2)}
+.btn.danger{color:var(--danger)}
+.btn.small{padding:7px 12px;font-size:13px}
+
+.mode-banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;border-radius:var(--radius);padding:13px 18px;margin-bottom:16px;font-size:14px;border:1px solid var(--line)}
+.mode-banner.cloud{background:#ecfdf3;border-color:#a7f3d0;color:#065f46}
+.mode-banner.local{background:#fffbeb;border-color:#fde68a;color:#92400e}
+html.dark .mode-banner.cloud{background:#0f2e22;color:#6ee7b7}
+html.dark .mode-banner.local{background:#2b2109;color:#fcd34d}
+.mode-banner .spacer{margin-left:auto}
+
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.stat .num{font-size:26px;font-weight:700;font-family:'Noto Serif Thai',serif;color:var(--primary)}
+.stat .lbl{font-size:13px;color:var(--muted)}
+
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;margin-bottom:16px}
+.toolbar input[type=text],.toolbar select,.form input,.form select,.form textarea{
+  font-family:inherit;font-size:14px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text);outline:none}
+.toolbar input[type=text]{flex:1;min-width:200px}
+.toolbar input:focus,.form input:focus,.form select:focus,.form textarea:focus{border-color:var(--primary)}
+.fav-toggle{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted);cursor:pointer}
+
+.admin-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;margin-bottom:16px;font-size:14px}
+.admin-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.admin-row input{font-family:inherit;font-size:14px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text)}
+.admin-status{font-size:13px;color:var(--muted);margin-left:auto}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
+.doc-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+.doc-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;background:var(--primary-soft);color:var(--primary)}
+.star{background:none;border:none;font-size:20px;color:#c3c8d6;line-height:1}
+.star.on{color:var(--accent)}
+.doc-card h3{font-size:16px;margin:0;font-family:'Noto Sans Thai',sans-serif;font-weight:600}
+.tags{display:flex;flex-wrap:wrap;gap:6px}
+.tag{font-size:12px;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:2px 9px;color:var(--muted)}
+.meta{font-size:12.5px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:auto}
+.actions .btn{padding:6px 11px;font-size:13px}
+
+.empty{text-align:center;padding:60px 20px;background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);color:var(--muted)}
+.empty .big{font-size:46px;margin-bottom:10px}
+
+.dropzone{border:2px dashed var(--primary-2);border-radius:var(--radius);padding:46px 26px;text-align:center;background:var(--primary-soft);cursor:pointer;transition:.2s}
+.dropzone.dragover{background:var(--primary);color:#fff}
+.dropzone .big{font-size:42px}
+.dropzone p{margin:8px 0 0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:22px;margin:18px 0}
+.form .row{margin-bottom:14px;display:flex;flex-direction:column;gap:6px}
+.form label{font-size:13.5px;font-weight:600;color:var(--muted)}
+.form input,.form select,.form textarea{width:100%}
+.form textarea{resize:vertical;min-height:70px}
+.file-chip{display:flex;align-items:center;gap:10px;background:var(--primary-soft);color:var(--primary);padding:10px 14px;border-radius:10px;font-size:14px;font-weight:500}
+.form-actions{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.tips{font-size:13.5px;color:var(--muted)}
+.tips ul{margin:8px 0 0;padding-left:20px}
+
+.fgroup{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px;margin-bottom:18px}
+.fgroup h3{color:var(--primary)}
+.formula{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:10px 0;overflow-x:auto;text-align:center}
+.fdesc{font-size:13.5px;color:var(--muted)}
+
+.steps{counter-reset:step;display:grid;gap:12px}
+.step{display:flex;gap:14px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px}
+.step::before{counter-increment:step;content:counter(step);flex:0 0 34px;height:34px;border-radius:50%;background:var(--primary);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700}
+.note{border-left:4px solid var(--accent);background:var(--surface);padding:14px 18px;border-radius:0 10px 10px 0;margin:14px 0;font-size:14px}
+
+.modal{position:fixed;inset:0;background:rgba(15,20,32,.55);display:none;align-items:center;justify-content:center;z-index:100;padding:24px}
+.modal.open{display:flex}
+.modal-card{background:var(--surface);border-radius:var(--radius);width:min(920px,96vw);max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--shadow)}
+.modal-header{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.modal-header .m-title{font-weight:600;font-size:16px;flex:1;min-width:200px}
+.modal-body{padding:0;flex:1;min-height:320px;overflow:auto}
+.modal-body iframe{width:100%;height:62vh;border:none;background:#fff}
+.modal-body.form-body{padding:20px}
+.modal-footer{padding:12px 18px;border-top:1px solid var(--line);display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+.close-x{background:var(--surface-2);border:1px solid var(--line);border-radius:8px;width:34px;height:34px;font-size:15px}
+pre.sql{background:#0f172a;color:#e2e8f0;padding:16px;border-radius:10px;overflow:auto;font-size:12.5px;line-height:1.55;white-space:pre}
+
+#toastBox{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);z-index:200;display:flex;flex-direction:column;gap:8px;align-items:center}
+.toast{background:var(--text);color:var(--bg);padding:11px 20px;border-radius:12px;font-size:14px;box-shadow:var(--shadow);animation:pop .25s ease}
+.toast.error{background:var(--danger);color:#fff}
+.toast.ok{background:var(--success);color:#fff}
+@keyframes pop{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+@media(max-width:820px){
+  .stats{grid-template-columns:repeat(2,1fr)}
+  .nav a{padding:7px 10px;font-size:13px}
+}
+@media(max-width:520px){
+  .stats{grid-template-columns:1fr 1fr}
+  .hero h1{font-size:22px}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#/library">
+      <span class="brand-mark">∑</span>
+      <span class="brand-text"><strong>Math Library Hub</strong><small>คลังเอกสารคณิตศาสตร์</small></span>
+    </a>
+    <nav class="nav">
+      <a href="#/library" data-nav="library">📚 ห้องสมุด</a>
+      <a href="#/upload" data-nav="upload">⬆️ อัปโหลด</a>
+      <a href="#/formulas" data-nav="formulas">🧮 สูตรอ้างอิง</a>
+      <a href="#/about" data-nav="about">ℹ️ เกี่ยวกับ</a>
+    </nav>
+    <button class="icon-btn" id="themeBtn" title="สลับธีมเข้ม/สว่าง">🌙</button>
+  </div>
+</header>
+
+<!-- ============ View: Library ============ -->
+<section class="view" data-view="library">
+  <div class="container">
+    <div class="hero">
+      <h1>คลังเอกสารคณิตศาสตร์ของทุกคน</h1>
+      <p>อัปโหลดไฟล์ PDF ค้นหาและอ่านได้ทันที จัดระเบียบด้วยหมวดหมู่ แท็ก และรายการโปรด</p>
+      <button class="btn" onclick="go('upload')">⬆️ อัปโหลด PDF ใหม่</button>
+    </div>
+
+    <div class="mode-banner local" id="modeBanner">
+      <span id="modeBannerText"></span>
+      <span class="spacer"></span>
+      <button class="btn small" id="setupBtn">⚙️ วิธีเชื่อมฐานข้อมูลกลาง (Supabase ฟรี)</button>
+    </div>
+
+    <div class="admin-card" id="adminCard" hidden>
+      <strong>👤 โหมดผู้ดูแล</strong> <span class="fdesc">(เข้าสู่ระบบเพื่อแก้ไข/ลบเอกสาร)</span>
+      <div class="admin-row">
+        <input type="email" id="adminEmail" placeholder="อีเมลผู้ดูแล" style="min-width:200px">
+        <input type="password" id="adminPass" placeholder="รหัสผ่าน">
+        <button class="btn small primary" id="adminLogin">เข้าสู่ระบบ</button>
+        <button class="btn small" id="adminLogout" hidden>ออกจากระบบ</button>
+        <span class="admin-status" id="adminStatus"></span>
+      </div>
+    </div>
+
+    <div class="stats" id="statsRow"></div>
+
+    <div class="toolbar">
+      <input type="text" id="searchInput" placeholder="🔍 ค้นหาชื่อ แท็ก ผู้อัปโหลด หรือหมายเหตุ…">
+      <select id="catFilter"><option value="all">ทุกหมวดหมู่</option></select>
+      <select id="sortSel">
+        <option value="new">🕒 ใหม่ล่าสุด</option>
+        <option value="name">🔤 ชื่อ ก– ฮ</option>
+        <option value="size">💾 ขนาดมากสุด</option>
+        <option value="fav">⭐ ชื่นชอบก่อน</option>
+      </select>
+      <label class="fav-toggle"><input type="checkbox" id="favOnly"> ⭐ เฉพาะที่ชื่นชอบ</label>
+      <button class="btn small" id="exportBtn" title="ดาวน์โหลดรายชื่อเอกสารเป็น JSON">⬇️ ส่งออกรายการ</button>
+    </div>
+
+    <div class="grid" id="docGrid"></div>
+    <div class="empty" id="emptyState" hidden>
+      <div class="big">📂</div>
+      <h3>ยังไม่มีเอกสารในคลัง</h3>
+      <p>เริ่มต้นโดยการอัปโหลดไฟล์ PDF เลยครับ</p>
+      <button class="btn primary" onclick="go('upload')">⬆️ อัปโหลด PDF</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ View: Upload ============ -->
+<section class="view" data-view="upload">
+  <div class="container narrow">
+    <h2>⬆️ อัปโหลดเอกสาร PDF</h2>
+    <div class="dropzone" id="dropZone">
+      <div class="big">📄</div>
+      <p><strong>ลากไฟล์ PDF มาวางที่นี่</strong></p>
+      <p>หรือ</p>
+      <button class="btn primary" type="button" id="pickBtn">เลือกไฟล์จากเครื่อง</button>
+      <input type="file" id="fileInput" accept=".pdf,application/pdf" hidden>
+    </div>
+
+    <form class="card form" id="uploadForm" hidden onsubmit="return false;">
+      <div class="row">
+        <label>ไฟล์ที่เลือก</label>
+        <div class="file-chip" id="fileChip"></div>
+      </div>
+      <div class="row">
+        <label for="fTitle">ชื่อเอกสาร *</label>
+        <input type="text" id="fTitle" required placeholder="เช่น สรุปสูตรแคลคูลัส ปี 1">
+      </div>
+      <div class="row" id="fAuthorRow">
+        <label for="fAuthor">ชื่อผู้อัปโหลด</label>
+        <input type="text" id="fAuthor" placeholder="เช่น ม.4/1 ครูสมศรี">
+      </div>
+      <div class="row">
+        <label for="fCat">หมวดหมู่</label>
+        <select id="fCat"></select>
+      </div>
+      <div class="row">
+        <label for="fTags">แท็ก (คั่นด้วยเครื่องหมาย ,)</label>
+        <input type="text" id="fTags" placeholder="เช่น สอบกลางภาค, บทที่ 3, พื้นฐาน">
+      </div>
+      <div class="row">
+        <label for="fNotes">หมายเหตุ</label>
+        <textarea id="fNotes" placeholder="บันทึกสั้น ๆ เกี่ยวกับเอกสารนี้"></textarea>
+      </div>
+      <div class="form-actions">
+        <button type="button" class="btn" id="cancelUpload">ยกเลิก</button>
+        <button type="button" class="btn primary" id="saveUpload">💾 บันทึกเข้าคลัง</button>
+      </div>
+    </form>
+
+    <div class="tips card">
+      <strong>💡 ข้อควรทราบ</strong>
+      <ul id="uploadTips">
+        <li>รองรับเฉพาะไฟล์ <strong>.pdf</strong> ขนาดแนะนำไม่เกิน ~20 MB ต่อไฟล์</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============ View: Formulas ============ -->
+<section class="view" data-view="formulas">
+  <div class="container narrow">
+    <h2>🧮 สูตรคณิตศาสตร์อ้างอิงด่วน</h2>
+    <p class="tips" style="background:var(--surface);padding:12px 16px;border-radius:10px">รวมสูตรพื้นฐานที่ใช้บ่อย สำหรับเปิดดูระหว่างอ่านเอกสาร</p>
+
+    <div class="fgroup">
+      <h3>🧮 พีชคณิต</h3>
+      <div class="formula">$$(a+b)^2 = a^2 + 2ab + b^2$$</div>
+      <div class="formula">$$(a-b)^2 = a^2 - 2ab + b^2$$</div>
+      <div class="formula">$$a^2 - b^2 = (a-b)(a+b)$$</div>
+      <div class="formula">$$(a+b)^n = \sum_{k=0}^{n} \binom{n}{k} a^{n-k} b^{k}$$</div>
+      <div class="formula">$$x = \frac{-b \pm \sqrt{b^2-4ac}}{2a}$$</div>
+    </div>
+
+    <div class="fgroup">
+      <h3>📐 เรขาคณิต</h3>
+      <div class="formula">$$A_{\text{สี่เหลี่ยมผืนผ้า}} = \text{กว้าง} \times \text{สูง}$$</div>
+      <div class="formula">$$A_{\text{สามเหลี่ยม}} = \tfrac{1}{2} bh$$</div>
+      <div class="formula">$$A_{\text{วงกลม}} = \pi r^2 , \quad C = 2\pi r$$</div>
+      <div class="formula">$$V_{\text{ทรงกระบอก}} = \pi r^2 h$$</div>
+      <div class="formula">$$V_{\text{ทรงกลม}} = \tfrac{4}{3}\pi r^3$$</div>
+    </div>
+
+    <div class="fgroup">
+      <h3>📏 ตรีโกณมิติ</h3>
+      <div class="formula">$$\sin^2\theta + \cos^2\theta = 1$$</div>
+      <div class="formula">$$\tan\theta = \frac{\sin\theta}{\cos\theta}$$</div>
+      <div class="formula">$$\sin(A+B) = \sin A \cos B + \cos A \sin B$$</div>
+      <div class="formula">$$\frac{a}{\sin A} = \frac{b}{\sin B} = \frac{c}{\sin C}$$</div>
+    </div>
+
+    <div class="fgroup">
+      <h3>📈 แคลคูลัส</h3>
+      <div class="formula">$$\frac{d}{dx} x^n = n x^{n-1}$$</div>
+      <div class="formula">$$\frac{d}{dx} \sin x = \cos x , \quad \frac{d}{dx} e^x = e^x$$</div>
+      <div class="formula">$$\int x^n\, dx = \frac{x^{n+1}}{n+1} + C \quad (n \neq -1)$$</div>
+      <div class="formula">$$\int_a^b f(x)\,dx = F(b) - F(a)$$</div>
+    </div>
+
+    <div class="fgroup">
+      <h3>📊 สถิติ</h3>
+      <div class="formula">$$\bar{x} = \frac{1}{n}\sum_{i=1}^{n} x_i$$</div>
+      <div class="formula">$$\sigma^2 = \frac{1}{N}\sum_{i=1}^{N}(x_i - \mu)^2$$</div>
+      <div class="formula">$$Z = \frac{X - \mu}{\sigma}$$</div>
+      <div class="formula">$$P(A \cup B) = P(A) + P(B) - P(A \cap B)$$</div>
+    </div>
+
+    <div class="fgroup">
+      <h3>🔢 ทฤษฎีจำนวน</h3>
+      <div class="formula">$$\gcd(a,b) \times \operatorname{lcm}(a,b) = a b$$</div>
+      <div class="formula">$$a \equiv b \pmod m \iff m \mid (a-b)$$</div>
+      <div class="formula">$$p \text{ เขียนแยกตัวประกอบเฉพาะได้เป็น } p = q_1^{e_1} q_2^{e_2}\cdots q_k^{e_k}$$</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ View: About ============ -->
+<section class="view" data-view="about">
+  <div class="container narrow">
+    <h2>ℹ️ วิธีใช้และการจัดการข้อมูล</h2>
+    <div class="steps">
+      <div class="step"><span><strong>อัปโหลด</strong> — ไปที่หน้า "อัปโหลด" ลากไฟล์ PDF มาในพื้นที่วาง หรือคลิกเลือกไฟล์ แล้วกรอกชื่อ ผู้อัปโหลด หมวดหมู่ และแท็ก</span></div>
+      <div class="step"><span><strong>ค้นหาและกรอง</strong> — ที่หน้าห้องสมุด พิมพ์ค้นหา เลือกหมวดหมู่ เรียงลำดับ หรือกรองเฉพาะรายการโปรดได้</span></div>
+      <div class="step"><span><strong>อ่านเอกสาร</strong> — คลิกปุ่ม "อ่าน" บนการ์ด PDF จะเปิดอ่านในหน้าต่างของเว็บได้ทันที พร้อมปุ่มดาวน์โหลดและเปิดแท็บใหม่</span></div>
+      <div class="step"><span><strong>จัดระเบียบ</strong> — กดดาวเพื่อทำเครื่องหมายเอกสารโปรด (บันทึกตามเครื่อง/เบราว์เซอร์) ผู้ดูแลเข้าสู่ระบบแล้วแก้ไขหรือลบเอกสารได้</span></div>
+    </div>
+
+    <div class="note">
+      <strong>☁️ โหมดคลาวด์ (แชร์กันทุกคน):</strong> เมื่อเชื่อมต่อ Supabase แล้ว เอกสารจะถูกเก็บในเซิร์ฟเวอร์กลาง ผู้เยี่ยมชมทุกคนเปิดหน้าเว็บแล้วเห็นรายการเดียวกัน อ่านและอัปโหลดร่วมกันได้
+    </div>
+    <div class="note">
+      <strong>💻 โหมดท้องถิ่น (ยังไม่เชื่อมคลาวด์):</strong> ไฟล์ถูกเก็บใน IndexedDB ของเบราว์เซอร์เครื่องนี้เท่านั้น ไม่แชร์ข้ามเครื่อง ดูวิธีเชื่อมฐานข้อมูลกลางได้ที่ปุ่ม "วิธีเชื่อมฐานข้อมูลกลาง" บนหน้าห้องสมุด
+    </div>
+
+    <div class="card" style="display:flex;gap:12px;flex-wrap:wrap">
+      <button class="btn" id="setupBtn2">⚙️ ตั้งค่าฐานข้อมูลกลาง Supabase</button>
+      <button class="btn" id="exportBtn2">⬇️ ส่งออกรายการเอกสาร (JSON)</button>
+      <button class="btn danger" id="clearAllBtn" hidden>🗑️ ลบข้อมูลท้องถิ่นทั้งหมด</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ Reader modal ============ -->
+<div class="modal" id="readerModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span class="m-title" id="readerTitle">PDF</span>
+      <button class="btn small" id="readerFav">⭐</button>
+      <button class="btn small" id="readerDownload">⬇️ ดาวน์โหลด</button>
+      <button class="btn small" id="readerNewTab">↗️ เปิดแท็บใหม่</button>
+      <button class="close-x" id="readerClose">✕</button>
+    </div>
+    <div class="modal-body">
+      <iframe id="readerFrame" title="PDF viewer"></iframe>
+    </div>
+    <div class="modal-footer">
+      <span class="fdesc" id="readerMeta"></span>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Edit modal ============ -->
+<div class="modal" id="editModal">
+  <div class="modal-card" style="width:min(560px,96vw)">
+    <div class="modal-header">
+      <span class="m-title">✏️ แก้ไขข้อมูลเอกสาร (ผู้ดูแล)</span>
+      <button class="close-x" id="editClose">✕</button>
+    </div>
+    <div class="modal-body form-body">
+      <div class="row" style="margin-bottom:14px;display:flex;flex-direction:column;gap:6px">
+        <label for="eTitle">ชื่อเอกสาร</label>
+        <input type="text" id="eTitle">
+      </div>
+      <div class="row" style="margin-bottom:14px;display:flex;flex-direction:column;gap:6px">
+        <label for="eCat">หมวดหมู่</label>
+        <select id="eCat"></select>
+      </div>
+      <div class="row" style="margin-bottom:14px;display:flex;flex-direction:column;gap:6px">
+        <label for="eTags">แท็ก (คั่นด้วย ,)</label>
+        <input type="text" id="eTags">
+      </div>
+      <div class="row" style="display:flex;flex-direction:column;gap:6px">
+        <label for="eNotes">หมายเหตุ</label>
+        <textarea id="eNotes" style="min-height:70px;width:100%;font-family:inherit;font-size:14px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--text)"></textarea>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" id="editCancel">ยกเลิก</button>
+      <button class="btn primary" id="editSave">💾 บันทึก</button>
+    </div>
+  </div>
+</div>
+
+<!-- ============ Supabase setup modal ============ -->
+<div class="modal" id="setupModal">
+  <div class="modal-card">
+    <div class="modal-header">
+      <span class="m-title">⚙️ ตั้งค่าฐานข้อมูลกลาง Supabase (ฟรี)</span>
+      <button class="close-x" id="setupClose">✕</button>
+    </div>
+    <div class="modal-body form-body">
+      <p>ทำตามขั้นตอนนี้ครั้งเดียว แล้วเว็บจะเก็บเอกสารกลางให้ทุกคนเห็นร่วมกัน (ไม่มีค่าใช้จ่ายในระดับเริ่มต้น)</p>
+      <div class="steps">
+        <div class="step"><span>สมัครฟรีที่ <strong>supabase.com</strong> → <strong>New project</strong> ตั้งชื่อและรอประมาณ 2 นาที</span></div>
+        <div class="step"><span>ที่หน้า <strong>Settings → API</strong> จด <code>Project URL</code> และ <code>anon public key</code> มาใส่ในตัวแปร <code>CONFIG</code> ที่หัวส่วน &lt;script&gt; ของไฟล์ <code>index.html</code></span></div>
+        <div class="step"><span>เปิด <strong>SQL Editor → New query</strong> วาง SQL ด้านล่างทั้งหมดแล้วกด <strong>Run</strong></span></div>
+        <div class="step"><span>เปิด <strong>Storage → New bucket</strong> ชื่อ <code>pdfs</code> เลือก <strong>public bucket</strong></span></div>
+        <div class="step"><span>เปิด <strong>Authentication → Users → Add user</strong> สร้างอีเมล/รหัสผ่านของผู้ดูแลสำหรับลบหรือแก้ไขเอกสาร</span></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 8px">
+        <strong>SQL สำหรับ SQL Editor (คัดลอกทั้งหมด)</strong>
+        <button class="btn small" id="copySql">📋 คัดลอก SQL</button>
+      </div>
+      <pre class="sql" id="sqlBlock">-- ตารางเก็บข้อมูลเอกสาร
+create table if not exists documents (
+  id uuid primary key default gen_random_uuid(),
+  title text not null,
+  category text not null default 'other',
+  tags jsonb default '[]',
+  notes text default '',
+  author text default '',
+  file_name text not null,
+  file_path text not null,
+  size bigint default 0,
+  created_at timestamptz default now()
+);
+
+alter table documents enable row level security;
+
+-- ทุกคนอ่านได้
+create policy "public read documents" on documents
+  for select to anon, authenticated using (true);
+-- ทุกคนอัปโหลดข้อมูลได้
+create policy "public insert documents" on documents
+  for insert to anon, authenticated with check (true);
+-- เฉพาะผู้ดูแล (ล็อกอิน) แก้ไข/ลบได้
+create policy "auth update documents" on documents
+  for update to authenticated using (true);
+create policy "auth delete documents" on documents
+  for delete to authenticated using (true);
+
+-- Storage bucket ชื่อ pdfs (สร้าง bucket ใน Storage ก่อน แล้วรัน SQL นี้)
+create policy "public read pdfs" on storage.objects
+  for select to anon, authenticated using (bucket_id = 'pdfs');
+create policy "public upload pdfs" on storage.objects
+  for insert to anon, authenticated with check (bucket_id = 'pdfs');
+create policy "auth delete pdfs" on storage.objects
+  for delete to authenticated using (bucket_id = 'pdfs');</pre>
+      <p class="tips">หลังใส่คีย์และบันทึกไฟล์ใหม่ แถบด้านบนห้องสมุดจะเปลี่ยนเป็นสีเขียว "โหมดคลาวด์" และทุกคนที่เปิดเว็บจะเห็นเอกสารชุดเดียวกัน</p>
+    </div>
+  </div>
+</div>
+
+<div id="toastBox"></div>
+
+<script>
+/* ============================================================
+   ☁️ CONFIG — ใส่ค่าของ Supabase ที่นี่
+   1) Project URL เช่น https://abcdefg.supabase.co
+   2) anon public key (Settings → API)
+   เว้นว่างไว้ = ทำงานในโหมดท้องถิ่น (IndexedDB ของเบราว์เซอร์)
+   ============================================================ */
+const CONFIG = {
+  SUPABASE_URL: "",
+  SUPABASE_ANON_KEY: "",
+  BUCKET: "pdfs"
+};
+
+/* ==================== Categories ==================== */
+const CATEGORIES = [
+  {id:'algebra', name:'พีชคณิต',     icon:'🧮'},
+  {id:'calculus',name:'แคลคูลัส',    icon:'📈'},
+  {id:'geometry',name:'เรขาคณิต',    icon:'📐'},
+  {id:'trig',    name:'ตรีโกณมิติ',  icon:'📏'},
+  {id:'stats',   name:'สถิติ',       icon:'📊'},
+  {id:'number',  name:'ทฤษฎีจำนวน', icon:'🔢'},
+  {id:'other',   name:'อื่นๆ',      icon:'📄'}
+];
+const CAT = Object.fromEntries(CATEGORIES.map(c=>[c.id,c]));
+
+/* ==================== State ==================== */
+let sb = null;
+let cloudMode = false;
+let adminUser = null;
+let docs = [];
+const filters = {q:'', cat:'all', sort:'new', fav:false};
+let pendingFile = null;
+let editingId = null;
+const urlCache = new Map();
+const favSet = new Set(JSON.parse(localStorage.getItem('mathlib-favs')||'[]'));
+
+const $ = s=>document.querySelector(s);
+const uid = ()=> 'd'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc = s=> String(s||'').replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function fmtBytes(b){
+  if(!b) return '0 B';
+  const u=['B','KB','MB','GB']; const i=Math.min(u.length-1, Math.floor(Math.log(b)/Math.log(1024)));
+  return (b/Math.pow(1024,i)).toFixed(i?1:0)+' '+u[i];
+}
+function fmtDate(ts){
+  const d=new Date(ts);
+  return d.toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'})+' '+d.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+}
+function toast(msg,type){
+  const t=document.createElement('div');
+  t.className='toast '+(type||''); t.textContent=msg;
+  $('#toastBox').appendChild(t);
+  setTimeout(()=>t.remove(),2800);
+}
+function go(view){ location.hash = '#/'+view; }
+function saveFavs(){ localStorage.setItem('mathlib-favs', JSON.stringify([...favSet])); }
+
+/* ==================== Local DB (IndexedDB) fallback ==================== */
+let db=null;
+function openDB(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('MathLibraryDB',1);
+    req.onupgradeneeded=e=>{
+      const d=e.target.result;
+      if(!d.objectStoreNames.contains('docs')){
+        const s=d.createObjectStore('docs',{keyPath:'id'});
+        s.createIndex('category','category'); s.createIndex('date','date');
+      }
+    };
+    req.onsuccess=e=>{db=e.target.result;resolve(db);};
+    req.onerror=()=>reject(req.error);
+  });
+}
+function lstore(mode){ return db.transaction('docs',mode).objectStore('docs'); }
+const lAll = ()=>new Promise((res,rej)=>{const q=lstore('readonly').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error);});
+const lPut = doc=>new Promise((res,rej)=>{const q=lstore('readwrite').put(doc);q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});
+const lDel = id=>new Promise((res,rej)=>{const q=lstore('readwrite').delete(id);q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});
+const lClear = ()=>new Promise((res,rej)=>{const q=lstore('readwrite').clear();q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});
+
+/* ==================== Backend abstraction ==================== */
+async function backendFetch(){
+  if(cloudMode){
+    const {data,error}=await sb.from('documents').select('*').order('created_at',{ascending:false}).limit(300);
+    if(error) throw error;
+    return (data||[]).map(r=>({
+      id:r.id, title:r.title, category:r.category, tags:r.tags||[], notes:r.notes||'',
+      author:r.author||'', size:r.size||0, fileName:r.file_name, path:r.file_path,
+      date:Date.parse(r.created_at)||Date.now(), cloud:true
+    }));
+  }
+  const local = await lAll();
+  return local.map(d=>({...d, cloud:false, date:d.date}));
+}
+async function backendUpload(meta, file){
+  if(cloudMode){
+    const safe = file.name.replace(/[^\w.\-]+/g,'_');
+    const path = `${Date.now()}-${safe}`;
+    const up = await sb.storage.from(CONFIG.BUCKET).upload(path, file, {contentType:file.type||'application/pdf', upsert:false});
+    if(up.error) throw up.error;
+    const ins = await sb.from('documents').insert({
+      title:meta.title, category:meta.category, tags:meta.tags, notes:meta.notes,
+      author:meta.author, file_name:file.name, file_path:path, size:file.size
+    });
+    if(ins.error) throw ins.error;
+    return;
+  }
+  await lPut({id:uid(), title:meta.title, category:meta.category, tags:meta.tags, notes:meta.notes,
+    blob:file, size:file.size, date:Date.now(), favorite:false});
+}
+async function backendDelete(doc){
+  if(cloudMode){
+    if(!adminUser) throw new Error('ต้องเข้าสู่ระบบในฐานะผู้ดูแลก่อน');
+    if(doc.path) await sb.storage.from(CONFIG.BUCKET).remove([doc.path]);
+    const {error}=await sb.from('documents').delete().eq('id',doc.id);
+    if(error) throw error;
+    return;
+  }
+  await lDel(doc.id);
+}
+async function backendUpdate(doc, meta){
+  if(cloudMode){
+    if(!adminUser) throw new Error('ต้องเข้าสู่ระบบในฐานะผู้ดูแลก่อน');
+    const {error}=await sb.from('documents').update({title:meta.title,category:meta.category,tags:meta.tags,notes:meta.notes}).eq('id',doc.id);
+    if(error) throw error;
+    return;
+  }
+  doc.title=meta.title; doc.category=meta.category; doc.tags=meta.tags; doc.notes=meta.notes;
+  await lPut(doc);
+}
+
+function docUrl(doc){
+  if(doc.cloud){
+    return sb.storage.from(CONFIG.BUCKET).getPublicUrl(doc.path).data.publicUrl;
+  }
+  if(!urlCache.has(doc.id)) urlCache.set(doc.id, URL.createObjectURL(doc.blob));
+  return urlCache.get(doc.id);
+}
+
+/* ==================== Router ==================== */
+function route(){
+  const h=(location.hash||'#/library').replace('#/','');
+  document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active', v.dataset.view===h));
+  document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('active', a.dataset.nav===h));
+  window.scrollTo({top:0});
+}
+window.addEventListener('hashchange',route);
+
+/* ==================== Render ==================== */
+function visibleDocs(){
+  let list=docs.slice();
+  if(filters.cat!=='all') list=list.filter(d=>d.category===filters.cat);
+  if(filters.fav) list=list.filter(d=>favSet.has(d.id));
+  if(filters.q){
+    const q=filters.q.toLowerCase();
+    list=list.filter(d=>[d.title,d.notes,d.author,(d.tags||[]).join(' ')].join(' ').toLowerCase().includes(q));
+  }
+  const sorters={
+    new:(a,b)=>b.date-a.date,
+    name:(a,b)=>a.title.localeCompare(b.title,'th'),
+    size:(a,b)=>b.size-a.size,
+    fav:(a,b)=>(favSet.has(b.id)?1:0)-(favSet.has(a.id)?1:0)||b.date-a.date
+  };
+  list.sort(sorters[filters.sort]||sorters.new);
+  return list;
+}
+function renderStats(){
+  const total=docs.length;
+  const cats=new Set(docs.map(d=>d.category)).size;
+  const favs=docs.filter(d=>favSet.has(d.id)).length;
+  const bytes=docs.reduce((s,d)=>s+(d.size||0),0);
+  $('#statsRow').innerHTML=`
+    <div class="stat"><div class="num">${total}</div><div class="lbl">📄 เอกสารทั้งหมด</div></div>
+    <div class="stat"><div class="num">${cats}</div><div class="lbl">🗂️ หมวดหมู่ที่ใช้</div></div>
+    <div class="stat"><div class="num">${favs}</div><div class="lbl">⭐ รายการโปรด</div></div>
+    <div class="stat"><div class="num" style="font-size:20px;padding-top:6px">${fmtBytes(bytes)}</div><div class="lbl">💾 ขนาดจัดเก็บ</div></div>`;
+}
+function renderGrid(){
+  const list=visibleDocs();
+  $('#emptyState').hidden = docs.length!==0 || filters.q || filters.cat!=='all' || filters.fav;
+  const grid=$('#docGrid');
+  if(!list.length){grid.innerHTML='';return;}
+  grid.innerHTML=list.map(d=>{
+    const c=CAT[d.category]||CAT.other;
+    const tags=(d.tags||[]).map(t=>`<span class="tag">#${esc(t)}</span>`).join('');
+    const fav=favSet.has(d.id);
+    const canAdmin=cloudMode?!!adminUser:true;
+    return `<article class="doc-card">
+      <div class="doc-top">
+        <span class="badge">${c.icon} ${esc(c.name)}</span>
+        <button class="star ${fav?'on':''}" data-action="fav" data-id="${d.id}" title="ทำเครื่องหมายโปรด">${fav?'★':'☆'}</button>
+      </div>
+      <h3 title="${esc(d.title)}">${esc(d.title)}</h3>
+      ${d.author?`<div class="meta"><span>👤 ${esc(d.author)}</span></div>`:''}
+      ${tags?`<div class="tags">${tags}</div>`:''}
+      <div class="meta"><span>🗓️ ${fmtDate(d.date)}</span><span>💾 ${fmtBytes(d.size)}</span></div>
+      <div class="actions">
+        <button class="btn primary small" data-action="read" data-id="${d.id}">📖 อ่าน</button>
+        <button class="btn small" data-action="dl" data-id="${d.id}" title="ดาวน์โหลด">⬇️</button>
+        ${canAdmin?`<button class="btn small" data-action="edit" data-id="${d.id}" title="แก้ไข">✏️</button>
+        <button class="btn small" data-action="del" data-id="${d.id}" title="ลบ">🗑️</button>`:''}
+      </div>
+    </article>`;
+  }).join('');
+}
+function renderAll(){renderStats();renderGrid();}
+async function refresh(){
+  try{ docs=await backendFetch(); }
+  catch(e){ console.error(e); toast('โหลดรายการไม่สำเร็จ: '+(e.message||e),'error'); docs=[]; }
+  renderAll();
+}
+
+/* ==================== Actions ==================== */
+const getDoc=id=>docs.find(d=>d.id===id);
+
+function toggleFav(id){
+  if(favSet.has(id)) favSet.delete(id); else favSet.add(id);
+  saveFavs(); renderAll();
+}
+async function downloadDoc(d){
+  try{
+    if(d.cloud){
+      const res=await fetch(docUrl(d));
+      const blob=await res.blob();
+      const u=URL.createObjectURL(blob);
+      const a=document.createElement('a');
+      a.href=u; a.download=(d.title||'document')+'.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(u),4000);
+    }else{
+      const u=URL.createObjectURL(d.blob);
+      const a=document.createElement('a');
+      a.href=u; a.download=(d.title||'document')+'.pdf';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(()=>URL.revokeObjectURL(u),4000);
+    }
+    toast('เริ่มดาวน์โหลดแล้ว','ok');
+  }catch(e){ toast('ดาวน์โหลดไม่สำเร็จ','error'); }
+}
+async function deleteDoc(id){
+  const d=getDoc(id); if(!d) return;
+  if(cloudMode && !adminUser){ toast('เฉพาะผู้ดูแลที่ลบได้ (เข้าสู่ระบบก่อน)','error'); return; }
+  if(!confirm(`ลบเอกสาร "${d.title}" ออกจากคลัง${cloudMode?'กลาง':''}?`)) return;
+  try{
+    await backendDelete(d);
+    if(!d.cloud && urlCache.has(id)){URL.revokeObjectURL(urlCache.get(id));urlCache.delete(id);}
+    await refresh();
+    toast('ลบเอกสารแล้ว','ok');
+  }catch(e){ toast('ลบไม่สำเร็จ: '+(e.message||e),'error'); }
+}
+
+/* ---- Reader ---- */
+let readerId=null;
+function openReader(id){
+  const d=getDoc(id); if(!d) return;
+  readerId=id;
+  $('#readerFrame').src=docUrl(d);
+  $('#readerTitle').textContent=d.title;
+  const c=CAT[d.category]||CAT.other;
+  $('#readerMeta').textContent=`${c.icon} ${c.name} · ${fmtBytes(d.size)}${d.author?' · 👤 '+d.author:''} · ${fmtDate(d.date)}`;
+  $('#readerFav').textContent=favSet.has(id)?'★ โปรดแล้ว':'⭐ ทำโปรด';
+  $('#readerModal').classList.add('open');
+}
+function closeReader(){ $('#readerFrame').src='about:blank'; $('#readerModal').classList.remove('open'); readerId=null; }
+
+/* ---- Edit ---- */
+function openEdit(id){
+  const d=getDoc(id); if(!d) return;
+  if(cloudMode && !adminUser){ toast('เฉพาะผู้ดูแลที่แก้ไขได้','error'); return; }
+  editingId=id;
+  $('#eTitle').value=d.title||'';
+  $('#eCat').value=d.category||'other';
+  $('#eTags').value=(d.tags||[]).join(', ');
+  $('#eNotes').value=d.notes||'';
+  $('#editModal').classList.add('open');
+}
+async function saveEdit(){
+  const d=getDoc(editingId); if(!d) return;
+  const meta={title:$('#eTitle').value.trim()||d.title, category:$('#eCat').value,
+    tags:$('#eTags').value.split(',').map(s=>s.trim()).filter(Boolean), notes:$('#eNotes').value.trim()};
+  try{
+    await backendUpdate(d,meta);
+    $('#editModal').classList.remove('open');
+    await refresh();
+    toast('บันทึกข้อมูลแล้ว','ok');
+  }catch(e){ toast('บันทึกไม่สำเร็จ: '+(e.message||e),'error'); }
+}
+
+/* ==================== Upload ==================== */
+function fillCategorySelect(sel,includeAll){
+  let html=includeAll?'<option value="all">ทุกหมวดหมู่</option>':'';
+  html+=CATEGORIES.map(c=>`<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
+  sel.innerHTML=html;
+}
+function showPending(file){
+  pendingFile=file;
+  $('#uploadForm').hidden=false;
+  $('#fileChip').textContent=`📄 ${file.name}  (${fmtBytes(file.size)})`;
+  $('#fTitle').value=file.name.replace(/\.pdf$/i,'');
+  $('#fTags').value=''; $('#fNotes').value=''; $('#fAuthor').value='';
+}
+function resetUpload(){ pendingFile=null; $('#uploadForm').hidden=true; $('#fileInput').value=''; }
+async function saveUpload(){
+  if(!pendingFile){toast('กรุณาเลือกไฟล์ PDF ก่อน','error');return;}
+  const title=$('#fTitle').value.trim();
+  if(!title){toast('กรุณากรอกชื่อเอกสาร','error');return;}
+  const meta={title, category:$('#fCat').value,
+    tags:$('#fTags').value.split(',').map(s=>s.trim()).filter(Boolean),
+    notes:$('#fNotes').value.trim(), author:$('#fAuthor').value.trim()};
+  try{
+    await backendUpload(meta,pendingFile);
+    resetUpload();
+    await refresh();
+    toast(cloudMode?'อัปโหลดขึ้นคลังกลางแล้ว':'บันทึกเอกสารแล้ว','ok');
+    go('library');
+  }catch(e){ console.error(e); toast('บันทึกไม่สำเร็จ: '+(e.message||'พื้นที่จัดเก็บอาจเต็ม'),'error'); }
+}
+
+/* ==================== Export / clear local ==================== */
+function exportCatalog(){
+  if(!docs.length){toast('ยังไม่มีเอกสารให้ส่งออก','error');return;}
+  const payload=docs.map(d=>({id:d.id,title:d.title,category:d.category,tags:d.tags,notes:d.notes,
+    author:d.author,size:d.size,created_at:new Date(d.date).toISOString(),mode:d.cloud?'cloud':'local'}));
+  const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');
+  a.href=url;a.download='math-library-catalog.json';
+  document.body.appendChild(a);a.click();a.remove();
+  URL.revokeObjectURL(url);
+  toast('ส่งออกรายการแล้ว','ok');
+}
+async function clearLocal(){
+  if(cloudMode){ toast('โหมดคลาวด์: ข้อมูลอยู่บนเซิร์ฟเวอร์ ใช้ปุ่มลบแต่ละฉบับในฐานะผู้ดูแล','error'); return; }
+  const local=await lAll();
+  if(!local.length){toast('คลังว่างอยู่แล้ว','error');return;}
+  if(!confirm('ลบเอกสารท้องถิ่นทั้งหมดในเบราว์เซอร์นี้?'))return;
+  await lClear(); urlCache.forEach(u=>URL.revokeObjectURL(u)); urlCache.clear();
+  await refresh(); toast('ลบข้อมูลท้องถิ่นแล้ว','ok');
+}
+
+/* ==================== Admin (cloud) ==================== */
+async function adminLogin(){
+  const email=$('#adminEmail').value.trim(), pass=$('#adminPass').value;
+  if(!email||!pass){toast('กรอกอีเมลและรหัสผ่าน','error');return;}
+  const {data,error}=await sb.auth.signInWithPassword({email,password:pass});
+  if(error){toast('เข้าสู่ระบบไม่สำเร็จ: '+error.message,'error');return;}
+  adminUser=data.user;
+  adminSyncUI(); await refresh();
+  toast('เข้าสู่ระบบผู้ดูแลแล้ว','ok');
+}
+async function adminLogout(){
+  await sb.auth.signOut();
+  adminUser=null; adminSyncUI(); await refresh();
+  toast('ออกจากระบบแล้ว');
+}
+function adminSyncUI(){
+  const on=!!adminUser;
+  $('#adminLogout').hidden=!on;
+  $('#adminLogin').hidden=on;
+  $('#adminStatus').textContent=on?('✅ '+adminUser.email):(cloudMode?'ยังไม่ได้เข้าสู่ระบบ (แขก = อ่าน/อัปโหลดอย่างเดียว)':'');
+  $('#adminEmail').disabled=on; $('#adminPass').disabled=on;
+}
+
+/* ==================== Mode banner ==================== */
+function syncModeUI(){
+  const banner=$('#modeBanner');
+  if(cloudMode){
+    banner.classList.remove('local'); banner.classList.add('cloud');
+    $('#modeBannerText').textContent='☁️ โหมดคลาวด์ — เอกสารถูกเก็บกลาง ทุกคนที่เปิดเว็บจะเห็นรายการเดียวกัน';
+    $('#adminCard').hidden=false;
+    $('#fAuthorRow').hidden=false;
+    $('#clearAllBtn').hidden=false;
+    $('#uploadTips').innerHTML='<li>รองรับเฉพาะไฟล์ <strong>.pdf</strong> ขนาดแนะนำไม่เกิน ~20 MB ต่อไฟล์ (ตามโควตา Supabase ฟรี)</li><li>ผู้เยี่ยมชมสามารถอ่านและอัปโหลดได้ การแก้ไข/ลบเฉพาะผู้ดูแลที่ล็อกอิน</li>';
+  }else{
+    banner.classList.add('local'); banner.classList.remove('cloud');
+    $('#modeBannerText').textContent='💻 โหมดท้องถิ่น — ไฟล์เก็บในเบราว์เซอร์นี้เท่านั้น ยังไม่แชร์ข้ามเครื่อง';
+    $('#adminCard').hidden=true;
+    $('#fAuthorRow').hidden=true;
+    $('#clearAllBtn').hidden=false;
+    $('#uploadTips').innerHTML='<li>รองรับเฉพาะไฟล์ <strong>.pdf</strong> ขนาดแนะนำไม่เกิน ~20 MB ต่อไฟล์</li><li>ไฟล์ถูกเก็บใน IndexedDB ของเบราว์เซอร์เครื่องนี้เท่านั้น ไม่ส่งไปเซิร์ฟเวอร์</li><li>เชื่อมฐานข้อมูลกลาง Supabase ได้ด้วยปุ่มด้านบน เพื่อให้ผู้อื่นเข้าชมร่วมกัน</li>';
+  }
+}
+
+/* ==================== Events ==================== */
+function bindEvents(){
+  $('#searchInput').addEventListener('input',e=>{filters.q=e.target.value;renderGrid();});
+  $('#catFilter').addEventListener('change',e=>{filters.cat=e.target.value;renderGrid();});
+  $('#sortSel').addEventListener('change',e=>{filters.sort=e.target.value;renderGrid();});
+  $('#favOnly').addEventListener('change',e=>{filters.fav=e.target.checked;renderGrid();});
+  $('#exportBtn').addEventListener('click',exportCatalog);
+  $('#exportBtn2').addEventListener('click',exportCatalog);
+  $('#clearAllBtn').addEventListener('click',clearLocal);
+
+  const dz=$('#dropZone'), fi=$('#fileInput');
+  $('#pickBtn').addEventListener('click',e=>{e.stopPropagation();fi.click();});
+  dz.addEventListener('click',()=>fi.click());
+  fi.addEventListener('change',()=>{if(fi.files[0])handleFile(fi.files[0]);});
+  ['dragover','dragenter'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.add('dragover');}));
+  ['dragleave','drop'].forEach(ev=>dz.addEventListener(ev,e=>{e.preventDefault();dz.classList.remove('dragover');}));
+  dz.addEventListener('drop',e=>{const f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)handleFile(f);});
+  function handleFile(f){
+    const okPdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+    if(!okPdf){toast('รองรับเฉพาะไฟล์ .pdf เท่านั้น','error');return;}
+    showPending(f);
+  }
+  $('#cancelUpload').addEventListener('click',resetUpload);
+  $('#saveUpload').addEventListener('click',saveUpload);
+
+  document.addEventListener('click',e=>{
+    const b=e.target.closest('[data-action]');
+    if(!b)return;
+    const id=b.dataset.id,act=b.dataset.action;
+    if(act==='read')openReader(id);
+    else if(act==='fav')toggleFav(id);
+    else if(act==='dl'){const d=getDoc(id);if(d)downloadDoc(d);}
+    else if(act==='del')deleteDoc(id);
+    else if(act==='edit')openEdit(id);
+  });
+
+  $('#readerClose').addEventListener('click',closeReader);
+  $('#readerModal').addEventListener('click',e=>{if(e.target===$('#readerModal'))closeReader();});
+  $('#readerDownload').addEventListener('click',()=>{const d=getDoc(readerId);if(d)downloadDoc(d);});
+  $('#readerNewTab').addEventListener('click',()=>{const d=getDoc(readerId);if(d)window.open(docUrl(d),'_blank');});
+  $('#readerFav').addEventListener('click',()=>{if(readerId){toggleFav(readerId);$('#readerFav').textContent=favSet.has(readerId)?'★ โปรดแล้ว':'⭐ ทำโปรด';}});
+
+  $('#editClose').addEventListener('click',()=>$('#editModal').classList.remove('open'));
+  $('#editCancel').addEventListener('click',()=>$('#editModal').classList.remove('open'));
+  $('#editSave').addEventListener('click',saveEdit);
+  $('#editModal').addEventListener('click',e=>{if(e.target===$('#editModal'))$('#editModal').classList.remove('open');});
+
+  const openSetup=()=>$('#setupModal').classList.add('open');
+  $('#setupBtn').addEventListener('click',openSetup);
+  $('#setupBtn2').addEventListener('click',openSetup);
+  $('#setupClose').addEventListener('click',()=>$('#setupModal').classList.remove('open'));
+  $('#setupModal').addEventListener('click',e=>{if(e.target===$('#setupModal'))$('#setupModal').classList.remove('open');});
+  $('#copySql').addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText($('#sqlBlock').innerText);toast('คัดลอก SQL แล้ว','ok');}
+    catch{toast('คัดลอกไม่สำเร็จ กดเลือกข้อความแล้วคัดลอกเอง','error');}
+  });
+
+  $('#adminLogin').addEventListener('click',adminLogin);
+  $('#adminLogout').addEventListener('click',adminLogout);
+
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'){closeReader();$('#editModal').classList.remove('open');$('#setupModal').classList.remove('open');}
+  });
+
+  const themeBtn=$('#themeBtn');
+  if(localStorage.getItem('mathlib-theme')==='dark')document.documentElement.classList.add('dark');
+  themeBtn.textContent=document.documentElement.classList.contains('dark')?'☀️':'🌙';
+  themeBtn.addEventListener('click',()=>{
+    document.documentElement.classList.toggle('dark');
+    const dark=document.documentElement.classList.contains('dark');
+    localStorage.setItem('mathlib-theme',dark?'dark':'light');
+    themeBtn.textContent=dark?'☀️':'🌙';
+  });
+}
+
+/* ==================== Init ==================== */
+async function init(){
+  fillCategorySelect($('#catFilter'),true);
+  fillCategorySelect($('#fCat'),false);
+  fillCategorySelect($('#eCat'),false);
+  bindEvents();
+  route();
+
+  if(CONFIG.SUPABASE_URL && CONFIG.SUPABASE_ANON_KEY && window.supabase){
+    try{
+      sb=supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);
+      const {data:{session}}=await sb.auth.getSession();
+      adminUser=session?session.user:null;
+      cloudMode=true;
+      sb.auth.onAuthStateChange((_s,ses)=>{adminUser=ses?ses.user:null;adminSyncUI();refresh();});
+    }catch(e){ console.error(e); cloudMode=false; toast('เชื่อม Supabase ไม่สำเร็จ ใช้โหมดท้องถิ่นแทน','error'); }
+  }
+  syncModeUI(); adminSyncUI();
+
+  if(!cloudMode){
+    try{ await openDB(); }catch(e){ console.error(e); }
+  }
+  await refresh();
+
+  if(window.renderMathInElement){
+    renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true}],throwOnError:false});
+  }
+}
+document.addEventListener('DOMContentLoaded',init);
+</script>
+
+<script defer src="https://fastly.jsdelivr.net/npm/@supabase/supabase-js@2.45.0/dist/umd/supabase.min.js"></script>
+<script defer src="https://fastly.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://fastly.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+</body>
+</html>
