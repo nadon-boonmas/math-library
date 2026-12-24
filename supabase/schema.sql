@@ -90,7 +90,15 @@ $$;
 grant execute on function public.increment_document_view(uuid) to anon, authenticated;
 grant execute on function public.increment_document_download(uuid) to anon, authenticated;
 
--- 4. เปิด Row Level Security (RLS)
+-- 4. กำหนดสิทธิ์ระดับตาราง (จำเป็นสำหรับ Supabase โปรเจกต์รุ่นใหม่) และเปิด Row Level Security (RLS)
+grant usage on schema public to anon, authenticated;
+
+grant select on table public.documents to anon, authenticated;
+grant insert, update, delete on table public.documents to authenticated;
+
+grant insert on table public.error_reports to anon, authenticated;
+grant select, update, delete on table public.error_reports to authenticated;
+
 alter table public.documents enable row level security;
 alter table public.error_reports enable row level security;
 
