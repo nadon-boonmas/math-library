@@ -1,0 +1,908 @@
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Download,
+  ExternalLink,
+  Eye,
+  FileUp,
+  ImagePlus,
+  LogOut,
+  Plus,
+  QrCode,
+  RefreshCw,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ShareModal } from '../components/ShareModal';
+import { formatFileSize } from '../lib/pdfUtils';
+import {
+  deleteDocument,
+  deleteErrorReport,
+  getAdminSession,
+  getDocuments,
+  getErrorReports,
+  replaceDocumentPdf,
+  signInAdminWithGoogle,
+  signInAdminWithPassword,
+  signOutAdmin,
+  updateDocumentMetadata,
+  updateErrorReportStatus,
+  uploadDocument,
+} from '../lib/storageService';
+import { isSupabaseConfigured } from '../lib/supabase';
+import {
+  GRADE_LEVELS,
+  MATERIAL_TYPES,
+  type AdminUser,
+  type ErrorReport,
+  type GradeLevel,
+  type MaterialType,
+  type MathDocument,
+} from '../types';
+
+type AdminTab = 'documents' | 'upload' | 'reports';
+
+export function AdminPage() {
+  const [user, setUser] = useState<AdminUser | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  // Login form state
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+
+  // Dashboard data
+  const [activeTab, setActiveTab] = useState<AdminTab>('documents');
+  const [docs, setDocs] = useState<MathDocument[]>([]);
+  const [reports, setReports] = useState<ErrorReport[]>([]);
+  const [dataLoading, setDataLoading] = useState(false);
+
+  // Upload form state
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [grade, setGrade] = useState<GradeLevel>('ม.1');
+  const [topic, setTopic] = useState('');
+  const [materialType, setMaterialType] = useState<MaterialType>('ใบงาน');
+  const [tagsText, setTagsText] = useState('');
+  const [pdfFile, setPdfFile] = useState<File | null>(null);
+  const [thumbFile, setThumbFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadMsg, setUploadMsg] = useState('');
+  const [uploadErr, setUploadErr] = useState('');
+
+  // Replace PDF state
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const [replacingDocId, setReplacingDocId] = useState<string | null>(null);
+
+  // Report filter
+  const [reportFilter, setReportFilter] = useState<'all' | 'pending' | 'resolved'>('all');
+
+  // Share modal
+  const [shareDoc, setShareDoc] = useState<MathDocument | null>(null);
+
+  useEffect(() => {
+    getAdminSession()
+      .then((sessionUser) => setUser(sessionUser))
+      .finally(() => setAuthLoading(false));
+  }, []);
+
+  const loadDashboardData = async () => {
+    setDataLoading(true);
+    try {
+      const [docsData, reportsData] = await Promise.all([
+        getDocuments(true),
+        getErrorReports(),
+      ]);
+      setDocs(docsData);
+      setReports(reportsData);
+    } finally {
+      setDataLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (user) {
+      loadDashboardData();
+    }
+  }, [user]);
+
+  const stats = useMemo(() => {
+    const totalViews = docs.reduce((sum, d) => sum + d.view_count, 0);
+    const totalDownloads = docs.reduce((sum, d) => sum + d.download_count, 0);
+    const pendingReports = reports.filter((r) => r.status === 'pending').length;
+    return {
+      totalDocs: docs.length,
+      totalViews,
+      totalDownloads,
+      pendingReports,
+    };
+  }, [docs, reports]);
+
+  const filteredReports = useMemo(() => {
+    if (reportFilter === 'all') return reports;
+    return reports.filter((r) => r.status === reportFilter);
+  }, [reports, reportFilter]);
+
+  const handleLogin = async (e: FormEvent) => {
+    e.preventDefault();
+    setSigningIn(true);
+    setAuthError('');
+    try {
+      const loggedIn = await signInAdminWithPassword(email, password);
+      setUser(loggedIn);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'เข้าสู่ระบบไม่สำเร็จ');
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  const handleGoogleLogin = async () => {
+    setAuthError('');
+    try {
+      await signInAdminWithGoogle();
+      if (!isSupabaseConfigured) {
+        const sessionUser = await getAdminSession();
+        setUser(sessionUser);
+      }
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ');
+    }
+  };
+
+  const handleLogout = async () => {
+    await signOutAdmin();
+    setUser(null);
+  };
+
+  const handleUploadSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!pdfFile) {
+      setUploadErr('กรุณาเลือกไฟล์ PDF');
+      return;
+    }
+    if (!title.trim() || !topic.trim()) {
+      setUploadErr('กรุณากรอกชื่อเอกสารและบทเรียน');
+      return;
+    }
+
+    setUploading(true);
+    setUploadErr('');
+    setUploadMsg('');
+    try {
+      const tags = tagsText
+        .split(',')
+        .map((t) => t.trim())
+        .filter(Boolean);
+
+      const created = await uploadDocument({
+        title: title.trim(),
+        description: description.trim(),
+        grade,
+        topic: topic.trim(),
+        material_type: materialType,
+        tags,
+        pdfFile,
+        customThumbnailFile: thumbFile,
+        is_published: true,
+      });
+
+      setDocs((prev) => [created, ...prev]);
+      setTitle('');
+      setDescription('');
+      setTopic('');
+      setTagsText('');
+      setPdfFile(null);
+      setThumbFile(null);
+      setUploadMsg('อัปโหลดเอกสารเรียบร้อยแล้ว! นักเรียนสามารถเปิดดูได้ทันที');
+      setActiveTab('documents');
+    } catch (err) {
+      setUploadErr(err instanceof Error ? err.message : 'อัปโหลดไม่สำเร็จ');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleTriggerReplace = (docId: string) => {
+    setReplacingDocId(docId);
+    replaceInputRef.current?.click();
+  };
+
+  const handleReplaceFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !replacingDocId) return;
+
+    try {
+      const updated = await replaceDocumentPdf(replacingDocId, file);
+      setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+      alert('อัปโหลดไฟล์ PDF ใหม่ทับไฟล์เดิมเรียบร้อยแล้ว (ลิงก์และ QR Code เดิมยังใช้งานได้)');
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'อัปโหลดไฟล์ทับไม่สำเร็จ');
+    } finally {
+      setReplacingDocId(null);
+    }
+  };
+
+  const handleTogglePublish = async (doc: MathDocument) => {
+    try {
+      const updated = await updateDocumentMetadata(doc.id, {
+        is_published: !doc.is_published,
+      });
+      setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'อัปเดตสถานะไม่สำเร็จ');
+    }
+  };
+
+  const handleDeleteDoc = async (doc: MathDocument) => {
+    if (!confirm(`ยืนยันการลบ "${doc.title}" ?`)) return;
+    try {
+      await deleteDocument(doc);
+      setDocs((prev) => prev.filter((d) => d.id !== doc.id));
+      setReports((prev) => prev.filter((r) => r.document_id !== doc.id));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'ลบเอกสารไม่สำเร็จ');
+    }
+  };
+
+  const handleToggleReportStatus = async (report: ErrorReport) => {
+    const nextStatus = report.status === 'pending' ? 'resolved' : 'pending';
+    try {
+      await updateErrorReportStatus(report.id, nextStatus, report.admin_note);
+      setReports((prev) =>
+        prev.map((r) =>
+          r.id === report.id
+            ? {
+                ...r,
+                status: nextStatus,
+                resolved_at: nextStatus === 'resolved' ? new Date().toISOString() : null,
+              }
+            : r
+        )
+      );
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'อัปเดตสถานะรายงานไม่สำเร็จ');
+    }
+  };
+
+  const handleDeleteReport = async (reportId: string) => {
+    if (!confirm('ยืนยันการลบรายงานนี้?')) return;
+    try {
+      await deleteErrorReport(reportId);
+      setReports((prev) => prev.filter((r) => r.id !== reportId));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'ลบรายงานไม่สำเร็จ');
+    }
+  };
+
+  if (authLoading) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center text-sm text-slate-500">
+        กำลังตรวจสอบสิทธิ์ผู้สอน...
+      </div>
+    );
+  }
+
+  if (!user) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-12">
+        <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-8">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-400">
+            <ShieldCheck className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-xl font-bold text-slate-900 dark:text-white">
+            เข้าสู่ระบบผู้สอน (Admin)
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            สำหรับอัปโหลดไฟล์ PDF จัดการบทเรียน และตรวจสอบรายงานข้อผิดพลาดจากนักเรียน
+          </p>
+
+          {!isSupabaseConfigured && (
+            <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+              <strong>Demo Mode:</strong> ยังไม่ได้เชื่อมต่อ Supabase คุณสามารถกรอกอีเมล/รหัสผ่านใดก็ได้ หรือกดปุ่มเข้าสู่ระบบทันทีเพื่อทดลองใช้งาน
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="mt-5 space-y-4">
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                อีเมลผู้สอน
+              </label>
+              <input
+                type="email"
+                required={isSupabaseConfigured}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="teacher@school.ac.th"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                รหัสผ่าน
+              </label>
+              <input
+                type="password"
+                required={isSupabaseConfigured}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            {authError && (
+              <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600 dark:bg-rose-950/50 dark:text-rose-300">
+                {authError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={signingIn}
+              className="w-full rounded-xl bg-indigo-600 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+            >
+              {signingIn ? 'กำลังเข้าสู่ระบบ...' : 'เข้าสู่ระบบ'}
+            </button>
+          </form>
+
+          <div className="my-4 flex items-center gap-3 text-xs text-slate-400">
+            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+            หรือ
+            <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+          </div>
+
+          <button
+            type="button"
+            onClick={handleGoogleLogin}
+            className="w-full rounded-xl border border-slate-200 bg-white py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            {isSupabaseConfigured
+              ? 'เข้าสู่ระบบด้วย Google'
+              : 'ทดลองเข้าสู่ระบบผู้สอนทันที (Demo)'}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
+      <input
+        ref={replaceInputRef}
+        type="file"
+        accept="application/pdf"
+        className="hidden"
+        onChange={handleReplaceFileChange}
+      />
+
+      {/* Top Bar */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white">
+            แดชบอร์ดผู้สอน (Admin)
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            เข้าสู่ระบบในชื่อ: {user.email}
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setActiveTab('upload')}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+          >
+            <Plus className="h-4 w-4" />
+            อัปโหลด PDF ใหม่
+          </button>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+          >
+            <LogOut className="h-4 w-4" />
+            ออกจากระบบ
+          </button>
+        </div>
+      </div>
+
+      {/* Stats */}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            เอกสารทั้งหมด
+          </div>
+          <div className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">
+            {stats.totalDocs}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            ยอดเปิดดูรวม
+          </div>
+          <div className="mt-1 text-2xl font-bold text-indigo-600 dark:text-indigo-400">
+            {stats.totalViews}
+          </div>
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            ยอดดาวน์โหลดรวม
+          </div>
+          <div className="mt-1 text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+            {stats.totalDownloads}
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setActiveTab('reports')}
+          className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-amber-300 dark:border-slate-800 dark:bg-slate-900"
+        >
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            รายงานข้อผิดพลาด (รอแก้ไข)
+          </div>
+          <div className="mt-1 flex items-center gap-2 text-2xl font-bold text-amber-600 dark:text-amber-400">
+            {stats.pendingReports}
+            {stats.pendingReports > 0 && <AlertTriangle className="h-5 w-5" />}
+          </div>
+        </button>
+      </div>
+
+      {/* Tabs */}
+      <div className="mt-6 flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={() => setActiveTab('documents')}
+          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            activeTab === 'documents'
+              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          จัดการเอกสาร ({docs.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('upload')}
+          className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            activeTab === 'upload'
+              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          อัปโหลดไฟล์ PDF
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('reports')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            activeTab === 'reports'
+              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          รายงานข้อผิดพลาด
+          {stats.pendingReports > 0 && (
+            <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[11px] font-bold text-white">
+              {stats.pendingReports}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {uploadMsg && (
+        <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          {uploadMsg}
+        </div>
+      )}
+
+      {/* Tab 1: Document List */}
+      {activeTab === 'documents' && (
+        <div className="mt-5 space-y-3">
+          {dataLoading ? (
+            <p className="py-8 text-center text-sm text-slate-500">กำลังโหลด...</p>
+          ) : docs.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
+              ยังไม่มีเอกสารในระบบ กดปุ่ม &quot;อัปโหลด PDF ใหม่&quot; เพื่อเริ่มต้น
+            </div>
+          ) : (
+            docs.map((doc) => (
+              <div
+                key={doc.id}
+                className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-start gap-4">
+                  {doc.thumbnail_url ? (
+                    <img
+                      src={doc.thumbnail_url}
+                      alt={doc.title}
+                      className="h-20 w-16 shrink-0 rounded-lg border border-slate-200 object-cover object-top dark:border-slate-700"
+                    />
+                  ) : (
+                    <div className="flex h-20 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-bold text-slate-400 dark:bg-slate-800">
+                      PDF
+                    </div>
+                  )}
+
+                  <div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white dark:bg-slate-700">
+                        {doc.grade}
+                      </span>
+                      <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                        {doc.material_type}
+                      </span>
+                      <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                        • {doc.topic}
+                      </span>
+                      {!doc.is_published && (
+                        <span className="rounded-md bg-slate-200 px-2 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-slate-800 dark:text-slate-400">
+                          ซ่อนอยู่
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="mt-1 text-sm font-bold text-slate-900 dark:text-white">
+                      {doc.title}
+                    </h3>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1">
+                        <Eye className="h-3.5 w-3.5" /> {doc.view_count}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Download className="h-3.5 w-3.5" /> {doc.download_count}
+                      </span>
+                      <span>{doc.page_count} หน้า</span>
+                      <span>{formatFileSize(doc.file_size)}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    to={`/doc/${doc.id}`}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                    เปิดดู
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setShareDoc(doc)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <QrCode className="h-3.5 w-3.5" />
+                    QR
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleTriggerReplace(doc.id)}
+                    title="อัปโหลดไฟล์ PDF ใหม่ทับไฟล์เดิมโดยใช้ลิงก์เดิม"
+                    className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    อัปโหลดไฟล์ทับ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePublish(doc)}
+                    className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
+                  >
+                    {doc.is_published ? 'ซ่อน' : 'เผยแพร่'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteDoc(doc)}
+                    title="ลบเอกสาร"
+                    className="rounded-xl border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400 dark:hover:bg-rose-950/50"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      )}
+
+      {/* Tab 2: Upload Form */}
+      {activeTab === 'upload' && (
+        <form
+          onSubmit={handleUploadSubmit}
+          className="mt-5 max-w-2xl space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+        >
+          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+            อัปโหลดเอกสาร PDF ใหม่
+          </h2>
+
+          {/* PDF File Input */}
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              ไฟล์ PDF <span className="text-rose-500">*</span>
+            </label>
+            <label className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50 p-6 text-center transition hover:border-indigo-400 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-800/60">
+              <FileUp className="h-8 w-8 text-indigo-500" />
+              <span className="mt-2 text-sm font-medium text-slate-700 dark:text-slate-200">
+                {pdfFile ? pdfFile.name : 'คลิกเพื่อเลือกไฟล์ PDF'}
+              </span>
+              <span className="mt-1 text-xs text-slate-400">
+                {pdfFile
+                  ? `ขนาด ${formatFileSize(pdfFile.size)}`
+                  : 'ระบบจะสร้างภาพปก (Thumbnail) จากหน้าแรกให้อัตโนมัติ'}
+              </span>
+              <input
+                type="file"
+                accept="application/pdf"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0] || null;
+                  setPdfFile(f);
+                  if (f && !title) {
+                    setTitle(f.name.replace(/\.pdf$/i, ''));
+                  }
+                }}
+              />
+            </label>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                ระดับชั้น <span className="text-rose-500">*</span>
+              </label>
+              <select
+                value={grade}
+                onChange={(e) => setGrade(e.target.value as GradeLevel)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                {GRADE_LEVELS.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                ประเภทสื่อ <span className="text-rose-500">*</span>
+              </label>
+              <select
+                value={materialType}
+                onChange={(e) => setMaterialType(e.target.value as MaterialType)}
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              >
+                {MATERIAL_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              บทเรียน / หัวข้อ <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={topic}
+              onChange={(e) => setTopic(e.target.value)}
+              placeholder="เช่น สมการเชิงเส้น, ตรีโกณมิติ, แคลคูลัสเบื้องต้น"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              ชื่อเอกสาร <span className="text-rose-500">*</span>
+            </label>
+            <input
+              type="text"
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="เช่น ใบงานที่ 1 เรื่อง การแก้สมการเชิงเส้นตัวแปรเดียว"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+              คำอธิบายสั้นๆ
+            </label>
+            <textarea
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="รายละเอียดเนื้อหาหรือคำแนะนำสำหรับนักเรียน"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                แท็ก (คั่นด้วยจุลภาค ,)
+              </label>
+              <input
+                type="text"
+                value={tagsText}
+                onChange={(e) => setTagsText(e.target.value)}
+                placeholder="เช่น เทอม 1, กลางภาค, A-Level"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                ภาพปกกำหนดเอง (ไม่บังคับ)
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <ImagePlus className="h-4 w-4 shrink-0 text-slate-400" />
+                <span className="truncate">
+                  {thumbFile ? thumbFile.name : 'อัปโหลดรูปปก (ถ้าไม่ใส่จะดึงหน้า 1)'}
+                </span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => setThumbFile(e.target.files?.[0] || null)}
+                />
+              </label>
+            </div>
+          </div>
+
+          {uploadErr && (
+            <p className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600 dark:bg-rose-950/50 dark:text-rose-300">
+              {uploadErr}
+            </p>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('documents')}
+              className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300"
+            >
+              ยกเลิก
+            </button>
+            <button
+              type="submit"
+              disabled={uploading}
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:opacity-60"
+            >
+              <Upload className="h-4 w-4" />
+              {uploading ? 'กำลังอัปโหลด...' : 'บันทึกและเผยแพร่'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {/* Tab 3: Error Reports */}
+      {activeTab === 'reports' && (
+        <div className="mt-5 space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['all', 'ทั้งหมด'],
+                ['pending', 'รอแก้ไข'],
+                ['resolved', 'แก้ไขแล้ว'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setReportFilter(key)}
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                  reportFilter === key
+                    ? 'bg-indigo-600 text-white'
+                    : 'border border-slate-200 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {filteredReports.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
+              ไม่มีรายงานข้อผิดพลาดในหมวดนี้
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredReports.map((rep) => (
+                <div
+                  key={rep.id}
+                  className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+                >
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                            rep.status === 'pending'
+                              ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                              : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                          }`}
+                        >
+                          {rep.status === 'pending' ? 'รอแก้ไข' : 'แก้ไขแล้ว'}
+                        </span>
+                        {rep.page_number && (
+                          <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            หน้าที่ {rep.page_number}
+                          </span>
+                        )}
+                        <span className="text-xs text-slate-400">
+                          {new Date(rep.created_at).toLocaleString('th-TH')}
+                        </span>
+                      </div>
+
+                      <Link
+                        to={`/doc/${rep.document_id}`}
+                        className="mt-1.5 inline-flex items-center gap-1 text-sm font-bold text-indigo-600 hover:underline dark:text-indigo-400"
+                      >
+                        {rep.document_title}
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </Link>
+
+                      <p className="mt-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                        {rep.description}
+                      </p>
+
+                      {rep.reporter_name && (
+                        <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                          ผู้แจ้ง: {rep.reporter_name}
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 sm:shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleTriggerReplace(rep.document_id)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                        อัปโหลดไฟล์แก้ทับ
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleReportStatus(rep)}
+                        className={`inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
+                          rep.status === 'pending'
+                            ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                            : 'border border-slate-200 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        {rep.status === 'pending' ? 'ทำเครื่องหมายแก้ไขแล้ว' : 'เปิดสถานะรอแก้ไข'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteReport(rep.id)}
+                        className="rounded-xl border border-rose-200 p-1.5 text-rose-600 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-400"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      <ShareModal doc={shareDoc} onClose={() => setShareDoc(null)} />
+    </div>
+  );
+}
