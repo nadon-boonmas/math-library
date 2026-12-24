@@ -45,6 +45,22 @@ import {
 
 type AdminTab = 'documents' | 'upload' | 'reports';
 
+function extractErrorMessage(err: unknown, fallback: string): string {
+  if (!err) return fallback;
+  if (err instanceof Error) return err.message || fallback;
+  if (typeof err === 'object') {
+    const obj = err as { message?: string; error?: string; details?: string; statusCode?: string | number };
+    const rawMsg = obj.message || obj.error || '';
+    if (/maximum allowed size|payload too large|413/i.test(`${rawMsg} ${obj.statusCode ?? ''}`)) {
+      return `ไฟล์มีขนาดใหญ่เกินกำหนดของ Supabase Free (ไม่เกิน 50 MB ต่อไฟล์) กรุณาย่อขนาดไฟล์ PDF แล้วลองใหม่อีกครั้ง (${rawMsg})`;
+    }
+    const parts = [rawMsg, obj.details].filter(Boolean);
+    if (parts.length > 0) return parts.join(' — ');
+  }
+  if (typeof err === 'string' && err.trim()) return err;
+  return fallback;
+}
+
 export function AdminPage() {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -201,7 +217,8 @@ export function AdminPage() {
       setUploadMsg('อัปโหลดเอกสารเรียบร้อยแล้ว! นักเรียนสามารถเปิดดูได้ทันที');
       setActiveTab('documents');
     } catch (err) {
-      setUploadErr(err instanceof Error ? err.message : 'อัปโหลดไม่สำเร็จ');
+      const msg = extractErrorMessage(err, 'อัปโหลดไม่สำเร็จ');
+      setUploadErr(msg);
     } finally {
       setUploading(false);
     }
@@ -222,7 +239,7 @@ export function AdminPage() {
       setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
       alert('อัปโหลดไฟล์ PDF ใหม่ทับไฟล์เดิมเรียบร้อยแล้ว (ลิงก์และ QR Code เดิมยังใช้งานได้)');
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'อัปโหลดไฟล์ทับไม่สำเร็จ');
+      alert(extractErrorMessage(err, 'อัปโหลดไฟล์ทับไม่สำเร็จ'));
     } finally {
       setReplacingDocId(null);
     }

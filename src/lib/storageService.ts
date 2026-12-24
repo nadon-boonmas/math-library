@@ -288,12 +288,25 @@ export async function getDocumentById(id: string): Promise<MathDocument | null> 
 }
 
 export async function uploadDocument(input: DocumentUploadInput): Promise<MathDocument> {
-  const { pageCount, thumbnailBlob } = await extractPdfMetadataAndThumbnail(input.pdfFile);
+  let pageCount = 0;
+  let thumbnailBlob: Blob | null = null;
+  try {
+    const meta = await extractPdfMetadataAndThumbnail(input.pdfFile);
+    pageCount = meta.pageCount;
+    thumbnailBlob = meta.thumbnailBlob;
+  } catch (err) {
+    console.warn('PDF metadata extraction failed, continuing upload:', err);
+  }
   const thumbToSave: Blob | null = input.customThumbnailFile || thumbnailBlob;
 
   if (isSupabaseConfigured && supabase) {
     const id = crypto.randomUUID();
-    const pdfPath = `${id}/${Date.now()}_${input.pdfFile.name.replace(/[^a-zA-Z0-9._-]/g, '_')}`;
+    const safeName =
+      input.pdfFile.name
+        .replace(/[^a-zA-Z0-9._-]/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+\.pdf$/i, 'document.pdf') || 'document.pdf';
+    const pdfPath = `${id}/${Date.now()}_${safeName}`;
 
     const { error: pdfUploadErr } = await supabase.storage
       .from('math-pdfs')
