@@ -42,6 +42,26 @@
     -moz-osx-font-smoothing: grayscale;
     transition: background-color 450ms ease, color 350ms ease;
   }
+
+  button:not(:disabled) {
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button:not(:disabled):active {
+    transform: translateY(1px) scale(0.975);
+  }
+
+  button:focus-visible {
+    outline: 2px solid var(--math-accent);
+    outline-offset: 3px;
+  }
+}
+
+@media (hover: hover) {
+  button:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
 }
 
 .font-serif-thai {
@@ -81,24 +101,24 @@
   from {
     transform: rotate(360deg);
   }
-
-  @keyframes card-rise {
-    from {
-      opacity: 0;
-      transform: translateY(14px) scale(0.985);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-
-  .animate-card-rise {
-    animation: card-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
-  }
   to {
     transform: rotate(0deg);
   }
+}
+
+@keyframes card-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-card-rise {
+  animation: card-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .animate-math-orbit-slow {
@@ -200,5 +220,14 @@
   .animate-golden-ring {
     animation: none !important;
     opacity: 0 !important;
+  }
+
+  button:not(:disabled) {
+    transition: none !important;
+  }
+
+  button:not(:disabled):hover,
+  button:not(:disabled):active {
+    transform: none !important;
   }
 }
