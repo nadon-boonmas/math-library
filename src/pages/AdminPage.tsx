@@ -7,9 +7,11 @@ import {
   FileUp,
   ImagePlus,
   LogOut,
+  Pencil,
   Plus,
   QrCode,
   RefreshCw,
+  Settings2,
   ShieldCheck,
   Trash2,
   Upload,
@@ -21,25 +23,26 @@ import { useAuth } from '../contexts/AuthContext';
 import { formatFileSize } from '../lib/pdfUtils';
 import {
   deleteDocument,
+  deleteLibraryCategory,
   deleteErrorReport,
   getDocuments,
   getErrorReports,
+  getLibraryCategories,
   replaceDocumentPdf,
+  saveLibraryCategory,
   updateDocumentMetadata,
   updateErrorReportStatus,
   uploadDocument,
 } from '../lib/storageService';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
-  GRADE_LEVELS,
-  MATERIAL_TYPES,
+  type CategoryKind,
+  type LibraryCategory,
   type ErrorReport,
-  type GradeLevel,
-  type MaterialType,
   type MathDocument,
 } from '../types';
 
-type AdminTab = 'documents' | 'upload' | 'reports';
+type AdminTab = 'documents' | 'upload' | 'reports' | 'categories';
 
 function extractErrorMessage(err: unknown, fallback: string): string {
   if (!err) return fallback;
@@ -78,14 +81,30 @@ export function AdminPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('documents');
   const [docs, setDocs] = useState<MathDocument[]>([]);
   const [reports, setReports] = useState<ErrorReport[]>([]);
+  const [categories, setCategories] = useState<LibraryCategory[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
+
+  // Category management
+  const [categoryKind, setCategoryKind] = useState<CategoryKind>('grade');
+  const [categoryName, setCategoryName] = useState('');
+  const [categorySort, setCategorySort] = useState(1);
+  const [editingCategory, setEditingCategory] = useState<LibraryCategory | null>(null);
+
+  // Document metadata editor
+  const [editingDoc, setEditingDoc] = useState<MathDocument | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editGrade, setEditGrade] = useState('');
+  const [editTopic, setEditTopic] = useState('');
+  const [editMaterialType, setEditMaterialType] = useState('');
+  const [editTags, setEditTags] = useState('');
 
   // Upload form state
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [grade, setGrade] = useState<GradeLevel>('ม.1');
+  const [grade, setGrade] = useState<string>('ม.1');
   const [topic, setTopic] = useState('');
-  const [materialType, setMaterialType] = useState<MaterialType>('ใบงาน');
+  const [materialType, setMaterialType] = useState<string>('ใบงาน');
   const [tagsText, setTagsText] = useState('');
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [thumbFile, setThumbFile] = useState<File | null>(null);
@@ -106,12 +125,14 @@ export function AdminPage() {
   const loadDashboardData = async () => {
     setDataLoading(true);
     try {
-      const [docsData, reportsData] = await Promise.all([
+      const [docsData, reportsData, categoriesData] = await Promise.all([
         getDocuments(true),
         getErrorReports(),
+        getLibraryCategories(),
       ]);
       setDocs(docsData);
       setReports(reportsData);
+      setCategories(categoriesData);
     } finally {
       setDataLoading(false);
     }
@@ -244,6 +265,103 @@ export function AdminPage() {
       setDocs((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
     } catch (err) {
       alert(err instanceof Error ? err.message : 'อัปเดตสถานะไม่สำเร็จ');
+    }
+  };
+
+  const openDocumentEditor = (doc: MathDocument) => {
+    setEditingDoc(doc);
+    setEditTitle(doc.title);
+    setEditDescription(doc.description);
+    setEditGrade(doc.grade);
+    setEditTopic(doc.topic);
+    setEditMaterialType(doc.material_type);
+    setEditTags(doc.tags.join(', '));
+  };
+
+  const handleSaveDocumentMetadata = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingDoc) return;
+    if (!editTitle.trim() || !editTopic.trim()) {
+      alert('กรุณากรอกชื่อเอกสารและบทเรียน');
+      return;
+    }
+    try {
+      const updated = await updateDocumentMetadata(editingDoc.id, {
+        title: editTitle.trim(),
+        description: editDescription.trim(),
+        grade: editGrade,
+        topic: editTopic.trim(),
+        material_type: editMaterialType,
+        tags: editTags.split(',').map((tag) => tag.trim()).filter(Boolean),
+      });
+      setDocs((prev) => prev.map((doc) => (doc.id === updated.id ? updated : doc)));
+      setEditingDoc(null);
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'บันทึกเอกสารไม่สำเร็จ');
+    }
+  };
+
+  const resetCategoryForm = () => {
+    setEditingCategory(null);
+    setCategoryName('');
+    setCategorySort(1);
+  };
+
+  const openCategoryEditor = (category: LibraryCategory) => {
+    setEditingCategory(category);
+    setCategoryKind(category.kind);
+    setCategoryName(category.name);
+    setCategorySort(category.sort_order);
+  };
+
+  const handleSaveCategory = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!categoryName.trim()) {
+      alert('กรุณากรอกชื่อหมวดหมู่');
+      return;
+    }
+    try {
+      const saved = await saveLibraryCategory({
+        id: editingCategory?.id,
+        kind: categoryKind,
+        name: categoryName.trim(),
+        sort_order: categorySort,
+        is_active: editingCategory?.is_active ?? true,
+      });
+      setCategories((prev) => {
+        const next = editingCategory
+          ? prev.map((category) => (category.id === saved.id ? saved : category))
+          : [...prev, saved];
+        return next.sort((a, b) => a.sort_order - b.sort_order);
+      });
+      resetCategoryForm();
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'บันทึกหมวดหมู่ไม่สำเร็จ');
+    }
+  };
+
+  const handleToggleCategory = async (category: LibraryCategory) => {
+    try {
+      const saved = await saveLibraryCategory({
+        id: category.id,
+        kind: category.kind,
+        name: category.name,
+        sort_order: category.sort_order,
+        is_active: !category.is_active,
+      });
+      setCategories((prev) => prev.map((item) => (item.id === saved.id ? saved : item)));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'อัปเดตหมวดหมู่ไม่สำเร็จ');
+    }
+  };
+
+  const handleDeleteCategory = async (category: LibraryCategory) => {
+    if (!confirm(`ยืนยันการลบหมวดหมู่ "${category.name}" ?`)) return;
+    try {
+      await deleteLibraryCategory(category.id);
+      setCategories((prev) => prev.filter((item) => item.id !== category.id));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'ลบหมวดหมู่ไม่สำเร็จ');
     }
   };
 
@@ -547,6 +665,18 @@ export function AdminPage() {
             </span>
           )}
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('categories')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            activeTab === 'categories'
+              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Settings2 className="h-4 w-4" />
+          จัดการหมวดหมู่
+        </button>
       </div>
 
       {uploadMsg && (
@@ -618,6 +748,14 @@ export function AdminPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openDocumentEditor(doc)}
+                    className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    แก้ไข
+                  </button>
                   <Link
                     to={`/doc/${doc.id}`}
                     className="inline-flex items-center gap-1 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
@@ -661,6 +799,126 @@ export function AdminPage() {
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {/* Tab 4: Category Management */}
+      {activeTab === 'categories' && (
+        <div className="mt-5 grid gap-5 lg:grid-cols-[340px_1fr]">
+          <form
+            onSubmit={handleSaveCategory}
+            className="h-fit rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 p-5 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0E2038]/95"
+          >
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              {editingCategory ? 'แก้ไขหมวดหมู่' : 'เพิ่มหมวดหมู่'}
+            </h2>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  ประเภทหมวดหมู่
+                </label>
+                <select
+                  value={categoryKind}
+                  onChange={(e) => setCategoryKind(e.target.value as CategoryKind)}
+                  disabled={Boolean(editingCategory)}
+                  className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3 py-2 text-sm dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+                >
+                  <option value="grade">ระดับชั้น</option>
+                  <option value="material_type">ประเภทสื่อ</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  ชื่อหมวดหมู่
+                </label>
+                <input
+                  value={categoryName}
+                  onChange={(e) => setCategoryName(e.target.value)}
+                  placeholder={categoryKind === 'grade' ? 'เช่น ม.ปรับ' : 'เช่น ใบกิจกรรม'}
+                  className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3 py-2 text-sm dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                  ลำดับ
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={categorySort}
+                  onChange={(e) => setCategorySort(Number(e.target.value) || 1)}
+                  className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3 py-2 text-sm dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+                />
+              </div>
+            </div>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="submit"
+                className="flex-1 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              >
+                {editingCategory ? 'บันทึกการแก้ไข' : 'เพิ่มหมวดหมู่'}
+              </button>
+              {editingCategory && (
+                <button
+                  type="button"
+                  onClick={resetCategoryForm}
+                  className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700"
+                >
+                  ยกเลิก
+                </button>
+              )}
+            </div>
+          </form>
+
+          <div className="space-y-5">
+            {(['grade', 'material_type'] as CategoryKind[]).map((kind) => (
+              <section
+                key={kind}
+                className="rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 p-5 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0E2038]/95"
+              >
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {kind === 'grade' ? 'ระดับชั้น' : 'ประเภทสื่อ'}
+                </h3>
+                <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+                  {categories.filter((category) => category.kind === kind).map((category) => (
+                    <div key={category.id} className="flex items-center justify-between gap-3 py-3">
+                      <div>
+                        <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                          {category.name}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-slate-400">
+                          ลำดับ {category.sort_order} · {category.is_active ? 'ใช้งานอยู่' : 'ซ่อนอยู่'}
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleToggleCategory(category)}
+                          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs dark:border-slate-700"
+                        >
+                          {category.is_active ? 'ซ่อน' : 'เปิดใช้'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openCategoryEditor(category)}
+                          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-indigo-600 dark:border-slate-700"
+                        >
+                          แก้ไข
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCategory(category)}
+                          className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs text-rose-600 dark:border-rose-900"
+                        >
+                          ลบ
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
         </div>
       )}
 
@@ -711,12 +969,12 @@ export function AdminPage() {
               </label>
               <select
                 value={grade}
-                onChange={(e) => setGrade(e.target.value as GradeLevel)}
+                onChange={(e) => setGrade(e.target.value)}
                 className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3.5 py-2.5 text-sm outline-none dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
               >
-                {GRADE_LEVELS.map((g) => (
-                  <option key={g} value={g}>
-                    {g}
+                {categories.filter((category) => category.kind === 'grade' && category.is_active).map((category) => (
+                  <option key={category.id} value={category.name}>
+                    {category.name}
                   </option>
                 ))}
               </select>
@@ -728,12 +986,12 @@ export function AdminPage() {
               </label>
               <select
                 value={materialType}
-                onChange={(e) => setMaterialType(e.target.value as MaterialType)}
+                onChange={(e) => setMaterialType(e.target.value)}
                 className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3.5 py-2.5 text-sm outline-none dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
               >
-                {MATERIAL_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {t}
+                {categories.filter((category) => category.kind === 'material_type' && category.is_active).map((category) => (
+                  <option key={category.id} value={category.name}>
+                    {category.name}
                   </option>
                 ))}
               </select>
@@ -952,6 +1210,110 @@ export function AdminPage() {
               ))}
             </div>
           )}
+        </div>
+      )}
+
+      {editingDoc && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
+          <form
+            onSubmit={handleSaveDocumentMetadata}
+            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8] p-6 shadow-2xl dark:border-[#1E3A5F] dark:bg-[#0E2038]"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 dark:text-white">แก้ไขข้อมูลเอกสาร</h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  แก้ชื่อ หมวดหมู่ บทเรียน คำอธิบาย และแท็กได้ทันที
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingDoc(null)}
+                className="rounded-lg px-2 py-1 text-sm text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                ปิด
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-4">
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold">ชื่อเอกสาร</label>
+                <input
+                  value={editTitle}
+                  onChange={(e) => setEditTitle(e.target.value)}
+                  className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3.5 py-2.5 text-sm outline-none dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+                />
+              </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold">ระดับชั้น</label>
+                  <select
+                    value={editGrade}
+                    onChange={(e) => setEditGrade(e.target.value)}
+                    className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3.5 py-2.5 text-sm dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+                  >
+                    {categories.filter((category) => category.kind === 'grade' && category.is_active).map((category) => (
+                      <option key={category.id} value={category.name}>{category.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold">ประเภทสื่อ</label>
+                  <select
+                    value={editMaterialType}
+                    onChange={(e) => setEditMaterialType(e.target.value)}
+                    className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3.5 py-2.5 text-sm dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+                  >
+                    {categories.filter((category) => category.kind === 'material_type' && category.is_active).map((category) => (
+                      <option key={category.id} value={category.name}>{category.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold">บทเรียน / หัวข้อ</label>
+                <input
+                  value={editTopic}
+                  onChange={(e) => setEditTopic(e.target.value)}
+                  className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3.5 py-2.5 text-sm dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold">คำอธิบาย</label>
+                <textarea
+                  rows={3}
+                  value={editDescription}
+                  onChange={(e) => setEditDescription(e.target.value)}
+                  className="w-full resize-y rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3.5 py-2.5 text-sm dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-xs font-semibold">แท็ก (คั่นด้วย comma)</label>
+                <input
+                  value={editTags}
+                  onChange={(e) => setEditTags(e.target.value)}
+                  placeholder="สมการ, ม.1, เทอม 2"
+                  className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3.5 py-2.5 text-sm dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+                />
+              </div>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setEditingDoc(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700"
+              >
+                ยกเลิก
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              >
+                บันทึกข้อมูล
+              </button>
+            </div>
+          </form>
         </div>
       )}
 

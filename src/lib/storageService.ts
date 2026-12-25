@@ -5,6 +5,7 @@ import type {
   AdminUser,
   DocumentUploadInput,
   ErrorReport,
+  LibraryCategory,
   MathDocument,
   ReportStatus,
   UserProfile,
@@ -14,6 +15,7 @@ import type {
 const DEMO_DOCS_KEY = 'math_library_demo_docs_v1';
 const DEMO_REPORTS_KEY = 'math_library_demo_reports_v1';
 const DEMO_AUTH_KEY = 'math_library_demo_admin_v1';
+const DEMO_CATEGORIES_KEY = 'math_library_demo_categories_v1';
 const DEMO_IDB_NAME = 'math_library_demo_blobs_v1';
 const DEMO_IDB_STORE = 'blobs';
 
@@ -247,6 +249,112 @@ async function resolveDemoDocumentUrls(doc: MathDocument): Promise<MathDocument>
 }
 
 // ---------------- Public API ----------------
+
+async function ensureDemoCategories(): Promise<LibraryCategory[]> {
+  const existing = localStorage.getItem(DEMO_CATEGORIES_KEY);
+  if (existing) return JSON.parse(existing) as LibraryCategory[];
+
+  const now = new Date().toISOString();
+  const categories: LibraryCategory[] = [
+    ...['ม.1', 'ม.2', 'ม.3', 'ม.4', 'ม.5', 'ม.6'].map((name, index) => ({
+      id: `demo-grade-${index + 1}`,
+      kind: 'grade' as const,
+      name,
+      sort_order: index,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    })),
+    ...['ใบงาน', 'สรุปเนื้อหา', 'แบบฝึกหัด', 'เฉลย'].map((name, index) => ({
+      id: `demo-material-${index + 1}`,
+      kind: 'material_type' as const,
+      name,
+      sort_order: index,
+      is_active: true,
+      created_at: now,
+      updated_at: now,
+    })),
+  ];
+  localStorage.setItem(DEMO_CATEGORIES_KEY, JSON.stringify(categories));
+  return categories;
+}
+
+export async function getLibraryCategories(kind?: 'grade' | 'material_type'): Promise<LibraryCategory[]> {
+  if (isSupabaseConfigured && supabase) {
+    let query = supabase
+      .from('library_categories')
+      .select('*')
+      .order('sort_order', { ascending: true })
+      .order('name', { ascending: true });
+    if (kind) query = query.eq('kind', kind);
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data || []) as LibraryCategory[];
+  }
+
+  const categories = await ensureDemoCategories();
+  return categories
+    .filter((category) => !kind || category.kind === kind)
+    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name, 'th'));
+}
+
+export async function saveLibraryCategory(input: {
+  id?: string;
+  kind: 'grade' | 'material_type';
+  name: string;
+  sort_order: number;
+  is_active: boolean;
+}): Promise<LibraryCategory> {
+  if (isSupabaseConfigured && supabase) {
+    const payload = {
+      kind: input.kind,
+      name: input.name,
+      sort_order: input.sort_order,
+      is_active: input.is_active,
+    };
+    const query = input.id
+      ? supabase.from('library_categories').update(payload).eq('id', input.id)
+      : supabase.from('library_categories').insert(payload);
+    const { data, error } = await query.select().single();
+    if (error) throw error;
+    return data as LibraryCategory;
+  }
+
+  const categories = await ensureDemoCategories();
+  const now = new Date().toISOString();
+  if (input.id) {
+    const index = categories.findIndex((category) => category.id === input.id);
+    if (index === -1) throw new Error('ไม่พบหมวดหมู่');
+    categories[index] = { ...categories[index], ...input, updated_at: now };
+  } else {
+    categories.push({
+      id: `demo-category-${Date.now()}`,
+      kind: input.kind,
+      name: input.name,
+      sort_order: input.sort_order,
+      is_active: input.is_active,
+      created_at: now,
+      updated_at: now,
+    });
+  }
+  localStorage.setItem(DEMO_CATEGORIES_KEY, JSON.stringify(categories));
+  return categories.find((category) => category.id === input.id)
+    || categories[categories.length - 1];
+}
+
+export async function deleteLibraryCategory(id: string): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.from('library_categories').delete().eq('id', id);
+    if (error) throw error;
+    return;
+  }
+
+  const categories = await ensureDemoCategories();
+  localStorage.setItem(
+    DEMO_CATEGORIES_KEY,
+    JSON.stringify(categories.filter((category) => category.id !== id))
+  );
+}
 
 export async function getDocuments(includeUnpublished = false): Promise<MathDocument[]> {
   if (isSupabaseConfigured && supabase) {

@@ -8,9 +8,9 @@ create table if not exists public.documents (
   id uuid primary key default gen_random_uuid(),
   title text not null,
   description text not null default '',
-  grade text not null check (grade in ('ม.1', 'ม.2', 'ม.3', 'ม.4', 'ม.5', 'ม.6')),
+  grade text not null,
   topic text not null,
-  material_type text not null check (material_type in ('ใบงาน', 'สรุปเนื้อหา', 'แบบฝึกหัด', 'เฉลย')),
+  material_type text not null,
   tags text[] not null default '{}',
   pdf_url text not null,
   pdf_path text not null,
@@ -24,6 +24,36 @@ create table if not exists public.documents (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+-- อนุญาตให้หมวดหมู่ที่แอดมินเพิ่มใหม่ใช้งานกับเอกสารได้
+alter table public.documents drop constraint if exists documents_grade_check;
+alter table public.documents drop constraint if exists documents_material_type_check;
+
+-- 1.1 ตารางหมวดหมู่ที่แอดมินจัดการได้
+create table if not exists public.library_categories (
+  id uuid primary key default gen_random_uuid(),
+  kind text not null check (kind in ('grade', 'material_type')),
+  name text not null,
+  sort_order integer not null default 0,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (kind, name)
+);
+
+insert into public.library_categories (kind, name, sort_order)
+values
+  ('grade', 'ม.1', 1),
+  ('grade', 'ม.2', 2),
+  ('grade', 'ม.3', 3),
+  ('grade', 'ม.4', 4),
+  ('grade', 'ม.5', 5),
+  ('grade', 'ม.6', 6),
+  ('material_type', 'ใบงาน', 1),
+  ('material_type', 'สรุปเนื้อหา', 2),
+  ('material_type', 'แบบฝึกหัด', 3),
+  ('material_type', 'เฉลย', 4)
+on conflict (kind, name) do nothing;
 
 -- 2. ตารางเก็บรายงานข้อผิดพลาดของเนื้อหาจากนักเรียน
 create table if not exists public.error_reports (
@@ -55,6 +85,7 @@ create index if not exists idx_documents_material_type on public.documents (mate
 create index if not exists idx_documents_created_at on public.documents (created_at desc);
 create index if not exists idx_error_reports_status on public.error_reports (status, created_at desc);
 create index if not exists idx_profiles_role on public.profiles (role);
+create index if not exists idx_library_categories_kind on public.library_categories (kind, sort_order);
 
 -- Trigger อัปเดต updated_at อัตโนมัติ
 create or replace function public.handle_updated_at()
@@ -70,6 +101,11 @@ $$;
 drop trigger if exists set_documents_updated_at on public.documents;
 create trigger set_documents_updated_at
   before update on public.documents
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_library_categories_updated_at on public.library_categories;
+create trigger set_library_categories_updated_at
+  before update on public.library_categories
   for each row execute function public.handle_updated_at();
 
 drop trigger if exists set_profiles_updated_at on public.profiles;
@@ -203,6 +239,8 @@ grant usage on schema public to anon, authenticated;
 
 grant select on table public.documents to anon, authenticated;
 grant insert, update, delete on table public.documents to authenticated;
+grant select on table public.library_categories to anon, authenticated;
+grant insert, update, delete on table public.library_categories to authenticated;
 
 grant insert on table public.error_reports to anon, authenticated;
 grant select, update, delete on table public.error_reports to authenticated;
@@ -212,6 +250,7 @@ grant select, insert, update on table public.profiles to authenticated;
 alter table public.documents enable row level security;
 alter table public.error_reports enable row level security;
 alter table public.profiles enable row level security;
+alter table public.library_categories enable row level security;
 
 -- นโยบายของ profiles: อ่าน/สร้าง/แก้ไขชื่อโปรไฟล์ของตัวเองได้, admin ดูโปรไฟล์ทั้งหมดได้
 drop policy if exists "Users can view own profile" on public.profiles;
@@ -232,6 +271,32 @@ create policy "Users can update own profile"
   to authenticated
   using (auth.uid() = id)
   with check (auth.uid() = id);
+
+-- นโยบายของ library_categories: ทุกคนอ่านหมวดหมู่ที่เปิดใช้งานได้, admin จัดการทั้งหมดได้
+drop policy if exists "Public can view active library categories" on public.library_categories;
+create policy "Public can view active library categories"
+  on public.library_categories for select
+  to anon, authenticated
+  using (is_active = true or public.is_admin());
+
+drop policy if exists "Authenticated admin can insert library categories" on public.library_categories;
+create policy "Authenticated admin can insert library categories"
+  on public.library_categories for insert
+  to authenticated
+  with check (public.is_admin());
+
+drop policy if exists "Authenticated admin can update library categories" on public.library_categories;
+create policy "Authenticated admin can update library categories"
+  on public.library_categories for update
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "Authenticated admin can delete library categories" on public.library_categories;
+create policy "Authenticated admin can delete library categories"
+  on public.library_categories for delete
+  to authenticated
+  using (public.is_admin());
 
 -- นโยบายของ documents: ทุกคนดูไฟล์ที่เผยแพร่ได้, เฉพาะ admin จัดการได้
 drop policy if exists "Public can view published documents" on public.documents;

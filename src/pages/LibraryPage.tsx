@@ -13,8 +13,8 @@ import { Link } from 'react-router-dom';
 import { ShareModal } from '../components/ShareModal';
 import { useAuth } from '../contexts/AuthContext';
 import { formatFileSize } from '../lib/pdfUtils';
-import { getDocuments, incrementDownloadCount } from '../lib/storageService';
-import { GRADE_LEVELS, MATERIAL_TYPES, type MathDocument } from '../types';
+import { getDocuments, getLibraryCategories, incrementDownloadCount } from '../lib/storageService';
+import { GRADE_LEVELS, MATERIAL_TYPES, type LibraryCategory, type MathDocument } from '../types';
 
 type SortOption = 'newest' | 'views' | 'downloads' | 'title';
 
@@ -29,6 +29,7 @@ export function LibraryPage() {
   const [docs, setDocs] = useState<MathDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [categories, setCategories] = useState<LibraryCategory[]>([]);
 
   const [search, setSearch] = useState('');
   const [selectedGrade, setSelectedGrade] = useState<string>('ทั้งหมด');
@@ -42,9 +43,12 @@ export function LibraryPage() {
   useEffect(() => {
     let mounted = true;
     setLoading(true);
-    getDocuments(false)
-      .then((data) => {
-        if (mounted) setDocs(data);
+    Promise.all([getDocuments(false), getLibraryCategories()])
+      .then(([data, categoryData]) => {
+        if (mounted) {
+          setDocs(data);
+          setCategories(categoryData.filter((category) => category.is_active));
+        }
       })
       .catch((err) => {
         if (mounted) setError(err instanceof Error ? err.message : 'โหลดข้อมูลไม่สำเร็จ');
@@ -202,7 +206,9 @@ export function LibraryPage() {
             <Filter className="h-3.5 w-3.5" />
             ระดับชั้น:
           </span>
-          {['ทั้งหมด', ...GRADE_LEVELS].map((grade) => (
+          {['ทั้งหมด', ...(categories.filter((category) => category.kind === 'grade').map((category) => category.name).length
+            ? categories.filter((category) => category.kind === 'grade').map((category) => category.name)
+            : [...GRADE_LEVELS])].map((grade) => (
             <button
               key={grade}
               type="button"
@@ -227,7 +233,9 @@ export function LibraryPage() {
             <span className="mr-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
               ประเภทสื่อ:
             </span>
-            {['ทั้งหมด', ...MATERIAL_TYPES].map((type) => (
+            {['ทั้งหมด', ...(categories.filter((category) => category.kind === 'material_type').map((category) => category.name).length
+              ? categories.filter((category) => category.kind === 'material_type').map((category) => category.name)
+              : [...MATERIAL_TYPES])].map((type) => (
               <button
                 key={type}
                 type="button"
@@ -310,10 +318,11 @@ export function LibraryPage() {
         </div>
       ) : (
         <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredDocs.map((doc) => (
+          {filteredDocs.map((doc, index) => (
             <article
               key={doc.id}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 shadow-sm backdrop-blur-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-[#1E3A5F] dark:bg-[#0E2038]/95"
+              className="group animate-card-rise flex flex-col overflow-hidden rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 shadow-sm backdrop-blur-sm transition duration-300 hover:-translate-y-1 hover:border-indigo-200 hover:shadow-xl dark:border-[#1E3A5F] dark:bg-[#0E2038]/95 dark:hover:border-sky-700"
+              style={{ animationDelay: `${Math.min(index * 55, 275)}ms` }}
             >
               {/* Thumbnail */}
               <Link

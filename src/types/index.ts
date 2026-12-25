@@ -8,9 +8,9 @@ export interface MathDocument {
   id: string;
   title: string;
   description: string;
-  grade: GradeLevel;
+  grade: string;
   topic: string;
-  material_type: MaterialType;
+  material_type: string;
   tags: string[];
   pdf_url: string;
   pdf_path: string;
@@ -21,6 +21,18 @@ export interface MathDocument {
   view_count: number;
   download_count: number;
   is_published: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type CategoryKind = 'grade' | 'material_type';
+
+export interface LibraryCategory {
+  id: string;
+  kind: CategoryKind;
+  name: string;
+  sort_order: number;
+  is_active: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -55,9 +67,9 @@ export type AdminUser = UserProfile;
 export interface DocumentUploadInput {
   title: string;
   description: string;
-  grade: GradeLevel;
+  grade: string;
   topic: string;
-  material_type: MaterialType;
+  material_type: string;
   tags: string[];
   pdfFile: File;
   customThumbnailFile?: File | null;
