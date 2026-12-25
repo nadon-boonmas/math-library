@@ -11,6 +11,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ShareModal } from '../components/ShareModal';
+import { useAuth } from '../contexts/AuthContext';
 import { formatFileSize } from '../lib/pdfUtils';
 import { getDocuments, incrementDownloadCount } from '../lib/storageService';
 import { GRADE_LEVELS, MATERIAL_TYPES, type MathDocument } from '../types';
@@ -35,6 +36,7 @@ export function LibraryPage() {
   const [selectedTopic, setSelectedTopic] = useState<string>('ทั้งหมด');
   const [sortBy, setSortBy] = useState<SortOption>('newest');
 
+  const { user, openAuthModal } = useAuth();
   const [shareDoc, setShareDoc] = useState<MathDocument | null>(null);
 
   useEffect(() => {
@@ -94,7 +96,7 @@ export function LibraryPage() {
     });
   }, [docs, search, selectedGrade, selectedType, selectedTopic, sortBy]);
 
-  const handleQuickDownload = async (doc: MathDocument) => {
+  const executeDownload = async (doc: MathDocument) => {
     await incrementDownloadCount(doc.id).catch(() => {});
     setDocs((prev) =>
       prev.map((d) => (d.id === doc.id ? { ...d, download_count: d.download_count + 1 } : d))
@@ -105,6 +107,20 @@ export function LibraryPage() {
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     a.click();
+  };
+
+  const handleQuickDownload = (doc: MathDocument) => {
+    if (!user) {
+      openAuthModal({
+        mode: 'login',
+        message: 'กรุณาเข้าสู่ระบบเพื่อดาวน์โหลดเอกสาร PDF',
+        onSuccess: () => {
+          void executeDownload(doc);
+        },
+      });
+      return;
+    }
+    void executeDownload(doc);
   };
 
   return (

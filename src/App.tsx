@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { HashRouter, Route, Routes } from 'react-router-dom';
+import { AuthModal } from './components/AuthModal';
 import { GoldenSpiralOverlay } from './components/GoldenSpiralOverlay';
 import { MathAmbientBackground } from './components/MathAmbientBackground';
 import { Navbar } from './components/Navbar';
+import { ProfileModal } from './components/ProfileModal';
+import { AuthProvider } from './contexts/AuthContext';
 import { AdminPage } from './pages/AdminPage';
 import { DocumentPage } from './pages/DocumentPage';
 import { FormulasPage } from './pages/FormulasPage';
@@ -95,31 +98,35 @@ export function App() {
   };
 
   return (
-    <HashRouter>
-      <div className="relative min-h-screen flex flex-col">
-        <MathAmbientBackground
-          darkMode={darkMode}
-          transitionCount={transitionCount}
-        />
-        <GoldenSpiralOverlay
-          active={spiralState.active}
-          targetDark={spiralState.targetDark}
-          origin={spiralState.origin}
-        />
-        <Navbar darkMode={darkMode} onToggleDark={handleToggleDark} />
-        <main className="relative z-0 flex-1">
-          <Routes>
-            <Route path="/" element={<LibraryPage />} />
-            <Route path="/doc/:id" element={<DocumentPage />} />
-            <Route path="/formulas" element={<FormulasPage />} />
-            <Route path="/admin" element={<AdminPage />} />
-          </Routes>
-        </main>
-        <footer className="border-t border-[#E4DFD1] bg-[#FFFDF8]/90 py-5 text-center text-xs text-slate-500 backdrop-blur-sm transition-colors duration-300 dark:border-[#1E3A5F] dark:bg-[#0B192E]/90 dark:text-slate-400">
-          Math Library Hub — คลังเอกสารคณิตศาสตร์ ม.1 – ม.6
-        </footer>
-      </div>
-    </HashRouter>
+    <AuthProvider>
+      <HashRouter>
+        <div className="relative min-h-screen flex flex-col">
+          <MathAmbientBackground
+            darkMode={darkMode}
+            transitionCount={transitionCount}
+          />
+          <GoldenSpiralOverlay
+            active={spiralState.active}
+            targetDark={spiralState.targetDark}
+            origin={spiralState.origin}
+          />
+          <Navbar darkMode={darkMode} onToggleDark={handleToggleDark} />
+          <main className="relative z-0 flex-1">
+            <Routes>
+              <Route path="/" element={<LibraryPage />} />
+              <Route path="/doc/:id" element={<DocumentPage />} />
+              <Route path="/formulas" element={<FormulasPage />} />
+              <Route path="/admin" element={<AdminPage />} />
+            </Routes>
+          </main>
+          <footer className="border-t border-[#E4DFD1] bg-[#FFFDF8]/90 py-5 text-center text-xs text-slate-500 backdrop-blur-sm transition-colors duration-300 dark:border-[#1E3A5F] dark:bg-[#0B192E]/90 dark:text-slate-400">
+            Math Library Hub — คลังเอกสารคณิตศาสตร์ ม.1 – ม.6
+          </footer>
+          <AuthModal />
+          <ProfileModal />
+        </div>
+      </HashRouter>
+    </AuthProvider>
   );
 }
 

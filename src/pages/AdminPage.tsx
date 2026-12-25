@@ -17,17 +17,14 @@ import {
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ShareModal } from '../components/ShareModal';
+import { useAuth } from '../contexts/AuthContext';
 import { formatFileSize } from '../lib/pdfUtils';
 import {
   deleteDocument,
   deleteErrorReport,
-  getAdminSession,
   getDocuments,
   getErrorReports,
   replaceDocumentPdf,
-  signInAdminWithGoogle,
-  signInAdminWithPassword,
-  signOutAdmin,
   updateDocumentMetadata,
   updateErrorReportStatus,
   uploadDocument,
@@ -36,7 +33,6 @@ import { isSupabaseConfigured } from '../lib/supabase';
 import {
   GRADE_LEVELS,
   MATERIAL_TYPES,
-  type AdminUser,
   type ErrorReport,
   type GradeLevel,
   type MaterialType,
@@ -62,8 +58,15 @@ function extractErrorMessage(err: unknown, fallback: string): string {
 }
 
 export function AdminPage() {
-  const [user, setUser] = useState<AdminUser | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const {
+    user,
+    loading: authLoading,
+    isAdmin,
+    loginWithPassword,
+    loginWithGoogle,
+    openAuthModal,
+    logout,
+  } = useAuth();
 
   // Login form state
   const [email, setEmail] = useState('');
@@ -100,12 +103,6 @@ export function AdminPage() {
   // Share modal
   const [shareDoc, setShareDoc] = useState<MathDocument | null>(null);
 
-  useEffect(() => {
-    getAdminSession()
-      .then((sessionUser) => setUser(sessionUser))
-      .finally(() => setAuthLoading(false));
-  }, []);
-
   const loadDashboardData = async () => {
     setDataLoading(true);
     try {
@@ -121,10 +118,10 @@ export function AdminPage() {
   };
 
   useEffect(() => {
-    if (user) {
+    if (isAdmin) {
       loadDashboardData();
     }
-  }, [user]);
+  }, [isAdmin]);
 
   const stats = useMemo(() => {
     const totalViews = docs.reduce((sum, d) => sum + d.view_count, 0);
@@ -148,8 +145,7 @@ export function AdminPage() {
     setSigningIn(true);
     setAuthError('');
     try {
-      const loggedIn = await signInAdminWithPassword(email, password);
-      setUser(loggedIn);
+      await loginWithPassword(email, password, 'admin');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'เข้าสู่ระบบไม่สำเร็จ');
     } finally {
@@ -160,19 +156,14 @@ export function AdminPage() {
   const handleGoogleLogin = async () => {
     setAuthError('');
     try {
-      await signInAdminWithGoogle();
-      if (!isSupabaseConfigured) {
-        const sessionUser = await getAdminSession();
-        setUser(sessionUser);
-      }
+      await loginWithGoogle('admin');
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'เข้าสู่ระบบด้วย Google ไม่สำเร็จ');
     }
   };
 
   const handleLogout = async () => {
-    await signOutAdmin();
-    setUser(null);
+    await logout();
   };
 
   const handleUploadSubmit = async (e: FormEvent) => {
@@ -384,6 +375,51 @@ export function AdminPage() {
               ? 'เข้าสู่ระบบด้วย Google'
               : 'ทดลองเข้าสู่ระบบผู้สอนทันที (Demo)'}
           </button>
+          <button
+            type="button"
+            onClick={() => openAuthModal({ mode: 'forgot' })}
+            className="mt-3 block w-full text-center text-xs font-medium text-indigo-600 hover:underline dark:text-sky-400"
+          >
+            ลืมรหัสผ่าน?
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAdmin) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-12">
+        <div className="rounded-3xl border border-[#E4DFD1] bg-[#FFFDF8]/95 p-6 text-center shadow-sm dark:border-[#1E3A5F] dark:bg-[#0E2038]/95 sm:p-8">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400">
+            <AlertTriangle className="h-6 w-6" />
+          </div>
+          <h1 className="mt-4 text-xl font-bold text-slate-900 dark:text-white">
+            ไม่มีสิทธิ์เข้าถึงหน้าผู้สอน
+          </h1>
+          <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">
+            บัญชี <strong className="text-slate-800 dark:text-slate-200">{user.email}</strong>{' '}
+            เป็นบัญชีผู้ใช้ทั่วไป หากคุณเป็นผู้สอน กรุณาให้ผู้ดูแลฐานข้อมูลกำหนดสิทธิ์{' '}
+            <code className="rounded bg-[#F3EFE4] px-1.5 py-0.5 text-xs dark:bg-[#0B192D]">
+              role = &apos;admin&apos;
+            </code>{' '}
+            ในตาราง <code className="rounded bg-[#F3EFE4] px-1.5 py-0.5 text-xs dark:bg-[#0B192D]">profiles</code>
+          </p>
+          <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
+            <Link
+              to="/"
+              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-indigo-700 dark:bg-sky-500 dark:text-slate-950"
+            >
+              กลับไปคลังเอกสาร
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="rounded-xl border border-[#E4DFD1] bg-[#FFFDF8] px-4 py-2.5 text-xs font-semibold text-slate-700 transition hover:bg-[#F3EFE4] dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-slate-200"
+            >
+              สลับบัญชี / ออกจากระบบ
+            </button>
+          </div>
         </div>
       </div>
     );

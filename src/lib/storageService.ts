@@ -7,6 +7,8 @@ import type {
   ErrorReport,
   MathDocument,
   ReportStatus,
+  UserProfile,
+  UserRole,
 } from '../types';
 
 const DEMO_DOCS_KEY = 'math_library_demo_docs_v1';
@@ -701,54 +703,279 @@ export async function deleteErrorReport(reportId: string): Promise<void> {
 
 // ---------------- Auth ----------------
 
-export async function getAdminSession(): Promise<AdminUser | null> {
+const AUTH_RETURN_KEY = 'math_library_auth_return';
+
+function buildFallbackProfile(user: {
+  id: string;
+  email?: string;
+  user_metadata?: Record<string, unknown>;
+}): UserProfile {
+  const email = user.email || '';
+  const meta = user.user_metadata || {};
+  const metaName =
+    (typeof meta.full_name === 'string' && meta.full_name) ||
+    (typeof meta.name === 'string' && meta.name) ||
+    '';
+  const metaAvatar =
+    (typeof meta.avatar_url === 'string' && meta.avatar_url) ||
+    (typeof meta.picture === 'string' && meta.picture) ||
+    null;
+
+  return {
+    id: user.id,
+    email,
+    display_name: metaName || (email ? email.split('@')[0] : 'ผู้ใช้'),
+    avatar_url: metaAvatar,
+    role: 'user',
+  };
+}
+
+export function saveAuthReturnPath(path?: string): void {
+  try {
+    const target = path || window.location.hash || '#/';
+    if (target.startsWith('#access_token') || target.startsWith('#error')) return;
+    sessionStorage.setItem(AUTH_RETURN_KEY, target);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function consumeAuthReturnPath(): string | null {
+  try {
+    const saved = sessionStorage.getItem(AUTH_RETURN_KEY);
+    sessionStorage.removeItem(AUTH_RETURN_KEY);
+    return saved;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchUserProfile(authUser: {
+  id: string;
+  email?: string;
+  user_metadata?: Record<string, unknown>;
+}): Promise<UserProfile> {
+  const fallback = buildFallbackProfile(authUser);
+
+  if (!isSupabaseConfigured || !supabase) {
+    return fallback;
+  }
+
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, email, display_name, avatar_url, role')
+    .eq('id', authUser.id)
+    .maybeSingle();
+
+  if (data && !error) {
+    return {
+      id: data.id,
+      email: data.email || fallback.email,
+      display_name: data.display_name || fallback.display_name,
+      avatar_url: data.avatar_url ?? fallback.avatar_url,
+      role: data.role === 'admin' ? 'admin' : 'user',
+    };
+  }
+
+  // Try creating missing profile row (if trigger wasn't installed when user signed up)
+  if (!data) {
+    await supabase.from('profiles').insert({
+      id: fallback.id,
+      email: fallback.email,
+      display_name: fallback.display_name,
+      avatar_url: fallback.avatar_url,
+      role: 'user',
+    });
+  }
+
+  return fallback;
+}
+
+export async function getUserSession(): Promise<UserProfile | null> {
   if (isSupabaseConfigured && supabase) {
     const { data } = await supabase.auth.getSession();
     const user = data.session?.user;
     if (!user) return null;
-    return { id: user.id, email: user.email || '' };
+    return fetchUserProfile(user);
   }
 
   const raw = localStorage.getItem(DEMO_AUTH_KEY);
-  return raw ? (JSON.parse(raw) as AdminUser) : null;
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<UserProfile>;
+    return {
+      id: parsed.id || 'demo-user-1',
+      email: parsed.email || 'student@mathlibrary.demo',
+      display_name:
+        parsed.display_name || (parsed.role === 'admin' ? 'ครูผู้สอน (Demo)' : 'นักเรียน (Demo)'),
+      avatar_url: parsed.avatar_url ?? null,
+      role: parsed.role === 'admin' ? 'admin' : 'user',
+    };
+  } catch {
+    return null;
+  }
 }
 
-export async function signInAdminWithPassword(
+export const getAdminSession = async (): Promise<AdminUser | null> => {
+  const profile = await getUserSession();
+  return profile?.role === 'admin' ? profile : null;
+};
+
+export async function signInWithPassword(
   email: string,
-  password: string
-): Promise<AdminUser> {
+  password: string,
+  demoRole: UserRole = 'user'
+): Promise<UserProfile> {
   if (isSupabaseConfigured && supabase) {
     const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) throw error;
-    return { id: data.user.id, email: data.user.email || email };
+    return fetchUserProfile(data.user);
   }
 
-  // Demo mode accepts any non-empty email/password
-  const user: AdminUser = { id: 'demo-admin-1', email: email || 'teacher@mathlibrary.demo' };
-  localStorage.setItem(DEMO_AUTH_KEY, JSON.stringify(user));
-  return user;
+  const resolvedEmail =
+    email.trim() ||
+    (demoRole === 'admin' ? 'teacher@mathlibrary.demo' : 'student@mathlibrary.demo');
+  const profile: UserProfile = {
+    id: demoRole === 'admin' ? 'demo-admin-1' : 'demo-user-1',
+    email: resolvedEmail,
+    display_name:
+      demoRole === 'admin'
+        ? resolvedEmail.split('@')[0] || 'ครูผู้สอน (Demo)'
+        : resolvedEmail.split('@')[0] || 'นักเรียน (Demo)',
+    avatar_url: null,
+    role: demoRole,
+  };
+  localStorage.setItem(DEMO_AUTH_KEY, JSON.stringify(profile));
+  return profile;
 }
 
-export async function signInAdminWithGoogle(): Promise<void> {
+export async function signUpWithPassword(
+  email: string,
+  password: string,
+  displayName: string
+): Promise<{ user: UserProfile | null; needsEmailConfirmation: boolean }> {
   if (isSupabaseConfigured && supabase) {
+    const redirectTo = `${window.location.origin}${window.location.pathname}`;
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: redirectTo,
+        data: {
+          full_name: displayName.trim() || email.split('@')[0],
+        },
+      },
+    });
+    if (error) throw error;
+    if (data.session && data.user) {
+      const profile = await fetchUserProfile(data.user);
+      return { user: profile, needsEmailConfirmation: false };
+    }
+    return { user: null, needsEmailConfirmation: true };
+  }
+
+  const profile: UserProfile = {
+    id: 'demo-user-1',
+    email: email.trim() || 'student@mathlibrary.demo',
+    display_name: displayName.trim() || email.split('@')[0] || 'นักเรียน (Demo)',
+    avatar_url: null,
+    role: 'user',
+  };
+  localStorage.setItem(DEMO_AUTH_KEY, JSON.stringify(profile));
+  return { user: profile, needsEmailConfirmation: false };
+}
+
+export async function signInWithGoogle(
+  returnPath?: string,
+  demoRole: UserRole = 'user'
+): Promise<UserProfile | null> {
+  if (isSupabaseConfigured && supabase) {
+    saveAuthReturnPath(returnPath);
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}${window.location.pathname}#/admin`,
+        redirectTo: `${window.location.origin}${window.location.pathname}`,
       },
+    });
+    if (error) throw error;
+    return null;
+  }
+
+  const profile: UserProfile = {
+    id: demoRole === 'admin' ? 'demo-admin-1' : 'demo-user-1',
+    email: demoRole === 'admin' ? 'teacher@mathlibrary.demo' : 'student@mathlibrary.demo',
+    display_name: demoRole === 'admin' ? 'ครูผู้สอน (Demo Google)' : 'นักเรียน (Demo Google)',
+    avatar_url: null,
+    role: demoRole,
+  };
+  localStorage.setItem(DEMO_AUTH_KEY, JSON.stringify(profile));
+  return profile;
+}
+
+export async function sendPasswordResetEmail(email: string): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    saveAuthReturnPath('#/');
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}${window.location.pathname}`,
     });
     if (error) throw error;
     return;
   }
-
-  const user: AdminUser = { id: 'demo-admin-1', email: 'teacher@mathlibrary.demo' };
-  localStorage.setItem(DEMO_AUTH_KEY, JSON.stringify(user));
+  // Demo mode: pretend email was sent
 }
 
-export async function signOutAdmin(): Promise<void> {
+export async function updateUserPassword(newPassword: string): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    if (error) throw error;
+    return;
+  }
+  // Demo mode: no-op
+}
+
+export async function updateUserDisplayName(
+  userId: string,
+  displayName: string
+): Promise<UserProfile | null> {
+  const cleanName = displayName.trim();
+  if (!cleanName) {
+    throw new Error('กรุณาระบุชื่อที่ต้องการแสดง');
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('profiles')
+      .update({ display_name: cleanName })
+      .eq('id', userId)
+      .select('id, email, display_name, avatar_url, role')
+      .single();
+    if (error) throw error;
+    return {
+      id: data.id,
+      email: data.email,
+      display_name: data.display_name,
+      avatar_url: data.avatar_url ?? null,
+      role: data.role === 'admin' ? 'admin' : 'user',
+    };
+  }
+
+  const current = await getUserSession();
+  if (!current) return null;
+  const updated: UserProfile = { ...current, display_name: cleanName };
+  localStorage.setItem(DEMO_AUTH_KEY, JSON.stringify(updated));
+  return updated;
+}
+
+export async function signOutUser(): Promise<void> {
   if (isSupabaseConfigured && supabase) {
     await supabase.auth.signOut();
     return;
   }
   localStorage.removeItem(DEMO_AUTH_KEY);
 }
+
+export const signInAdminWithPassword = (email: string, password: string) =>
+  signInWithPassword(email, password, 'admin');
+export const signInAdminWithGoogle = (returnPath?: string) =>
+  signInWithGoogle(returnPath ?? '#/admin', 'admin');
+export const signOutAdmin = signOutUser;

@@ -40,10 +40,17 @@ export interface ErrorReport {
   resolved_at: string | null;
 }
 
-export interface AdminUser {
+export type UserRole = 'user' | 'admin';
+
+export interface UserProfile {
   id: string;
   email: string;
+  display_name: string;
+  avatar_url: string | null;
+  role: UserRole;
 }
+
+export type AdminUser = UserProfile;
 
 export interface DocumentUploadInput {
   title: string;
