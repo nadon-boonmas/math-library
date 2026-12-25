@@ -1,4 +1,5 @@
 import { AlertCircle, CheckCircle2, Send, X } from 'lucide-react';
+import { createPortal } from 'react-dom';
 import { useState, type FormEvent } from 'react';
 import { submitWebsiteIssueReport } from '../lib/storageService';
 import type { UserProfile } from '../types';
@@ -41,16 +42,16 @@ export function WebsiteIssueReportModal({ user, onClose }: WebsiteIssueReportMod
     }
   };
 
-  return (
+  return createPortal((
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <section
         role="dialog"
         aria-modal="true"
         aria-labelledby="website-issue-title"
-        className="w-full max-w-lg rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8] p-6 shadow-2xl dark:border-[#1E3A5F] dark:bg-[#0E2038]"
+        className="my-auto max-h-[calc(100dvh-2rem)] w-full max-w-lg overflow-y-auto rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8] p-6 shadow-2xl dark:border-[#1E3A5F] dark:bg-[#0E2038]"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -158,5 +159,5 @@ export function WebsiteIssueReportModal({ user, onClose }: WebsiteIssueReportMod
         )}
       </section>
     </div>
-  );
+  ), document.body);
 }
