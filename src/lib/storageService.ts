@@ -3,6 +3,7 @@ import { extractPdfMetadataAndThumbnail } from './pdfUtils';
 import { createSamplePdfBlob } from './samplePdf';
 import type {
   AdminUser,
+  CustomFormula,
   DocumentUploadInput,
   ErrorReport,
   LibraryCategory,
@@ -10,12 +11,15 @@ import type {
   ReportStatus,
   UserProfile,
   UserRole,
+  WebsiteIssueReport,
 } from '../types';
 
 const DEMO_DOCS_KEY = 'math_library_demo_docs_v1';
 const DEMO_REPORTS_KEY = 'math_library_demo_reports_v1';
 const DEMO_AUTH_KEY = 'math_library_demo_admin_v1';
 const DEMO_CATEGORIES_KEY = 'math_library_demo_categories_v1';
+const DEMO_FORMULAS_KEY = 'math_library_demo_custom_formulas_v1';
+const DEMO_WEBSITE_ISSUES_KEY = 'math_library_demo_website_issues_v1';
 const DEMO_IDB_NAME = 'math_library_demo_blobs_v1';
 const DEMO_IDB_STORE = 'blobs';
 
@@ -701,6 +705,198 @@ export async function incrementDownloadCount(docId: string): Promise<void> {
     docs[idx].download_count += 1;
     localStorage.setItem(DEMO_DOCS_KEY, JSON.stringify(docs));
   }
+}
+
+// ---------------- Custom Formulas ----------------
+
+export async function getCustomFormulas(includeUnpublished = false): Promise<CustomFormula[]> {
+  if (isSupabaseConfigured && supabase) {
+    let query = supabase
+      .from('math_formulas')
+      .select('*')
+      .order('category', { ascending: true })
+      .order('created_at', { ascending: false });
+    if (!includeUnpublished) query = query.eq('is_published', true);
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data || []) as CustomFormula[];
+  }
+
+  const raw = localStorage.getItem(DEMO_FORMULAS_KEY);
+  const formulas: CustomFormula[] = raw ? JSON.parse(raw) : [];
+  return formulas
+    .filter((formula) => includeUnpublished || formula.is_published)
+    .sort((a, b) => a.category.localeCompare(b.category, 'th'));
+}
+
+export async function saveCustomFormula(input: {
+  id?: string;
+  category: string;
+  label: string;
+  latex: string;
+  created_by: string;
+  is_published: boolean;
+}): Promise<CustomFormula> {
+  const now = new Date().toISOString();
+  if (isSupabaseConfigured && supabase) {
+    const payload = {
+      category: input.category,
+      label: input.label,
+      latex: input.latex,
+      is_published: input.is_published,
+    };
+    const query = input.id
+      ? supabase.from('math_formulas').update(payload).eq('id', input.id)
+      : supabase.from('math_formulas').insert({ ...payload, created_by: input.created_by });
+    const { data, error } = await query.select().single();
+    if (error) throw error;
+    return data as CustomFormula;
+  }
+
+  const raw = localStorage.getItem(DEMO_FORMULAS_KEY);
+  const formulas: CustomFormula[] = raw ? JSON.parse(raw) : [];
+  if (input.id) {
+    const index = formulas.findIndex((formula) => formula.id === input.id);
+    if (index === -1) throw new Error('ไม่พบสูตรที่ต้องการแก้ไข');
+    formulas[index] = {
+      ...formulas[index],
+      category: input.category,
+      label: input.label,
+      latex: input.latex,
+      is_published: input.is_published,
+      updated_at: now,
+    };
+    localStorage.setItem(DEMO_FORMULAS_KEY, JSON.stringify(formulas));
+    return formulas[index];
+  }
+
+  const formula: CustomFormula = {
+    id: `demo-formula-${Date.now()}`,
+    category: input.category,
+    label: input.label,
+    latex: input.latex,
+    created_by: input.created_by,
+    is_published: input.is_published,
+    created_at: now,
+    updated_at: now,
+  };
+  formulas.unshift(formula);
+  localStorage.setItem(DEMO_FORMULAS_KEY, JSON.stringify(formulas));
+  return formula;
+}
+
+export async function deleteCustomFormula(formulaId: string): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.from('math_formulas').delete().eq('id', formulaId);
+    if (error) throw error;
+    return;
+  }
+
+  const raw = localStorage.getItem(DEMO_FORMULAS_KEY);
+  const formulas: CustomFormula[] = raw ? JSON.parse(raw) : [];
+  if (!formulas.some((formula) => formula.id === formulaId)) {
+    throw new Error('ไม่พบสูตรที่ต้องการลบ');
+  }
+  localStorage.setItem(
+    DEMO_FORMULAS_KEY,
+    JSON.stringify(formulas.filter((formula) => formula.id !== formulaId))
+  );
+}
+
+// ---------------- Website Issue Reports ----------------
+
+export async function submitWebsiteIssueReport(input: {
+  user_id: string;
+  reporter_email: string;
+  reporter_name: string;
+  title: string;
+  description: string;
+  page_url: string;
+}): Promise<void> {
+  const report = {
+    user_id: input.user_id,
+    reporter_email: input.reporter_email,
+    reporter_name: input.reporter_name,
+    title: input.title,
+    description: input.description,
+    page_url: input.page_url,
+  };
+
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase.from('website_issue_reports').insert(report);
+    if (error) throw error;
+    return;
+  }
+
+  const raw = localStorage.getItem(DEMO_WEBSITE_ISSUES_KEY);
+  const reports: WebsiteIssueReport[] = raw ? JSON.parse(raw) : [];
+  reports.unshift({
+    id: `demo-website-issue-${Date.now()}`,
+    ...report,
+    status: 'pending',
+    admin_note: '',
+    created_at: new Date().toISOString(),
+    resolved_at: null,
+  });
+  localStorage.setItem(DEMO_WEBSITE_ISSUES_KEY, JSON.stringify(reports));
+}
+
+export async function getWebsiteIssueReports(): Promise<WebsiteIssueReport[]> {
+  if (isSupabaseConfigured && supabase) {
+    const { data, error } = await supabase
+      .from('website_issue_reports')
+      .select('*')
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+    return (data || []) as WebsiteIssueReport[];
+  }
+
+  const raw = localStorage.getItem(DEMO_WEBSITE_ISSUES_KEY);
+  const reports: WebsiteIssueReport[] = raw ? JSON.parse(raw) : [];
+  return reports.sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+export async function updateWebsiteIssueReportStatus(
+  reportId: string,
+  status: ReportStatus
+): Promise<void> {
+  const resolvedAt = status === 'resolved' ? new Date().toISOString() : null;
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from('website_issue_reports')
+      .update({ status, resolved_at: resolvedAt })
+      .eq('id', reportId);
+    if (error) throw error;
+    return;
+  }
+
+  const raw = localStorage.getItem(DEMO_WEBSITE_ISSUES_KEY);
+  const reports: WebsiteIssueReport[] = raw ? JSON.parse(raw) : [];
+  const index = reports.findIndex((report) => report.id === reportId);
+  if (index === -1) throw new Error('ไม่พบรายงานปัญหาเว็บไซต์');
+  reports[index] = { ...reports[index], status, resolved_at: resolvedAt };
+  localStorage.setItem(DEMO_WEBSITE_ISSUES_KEY, JSON.stringify(reports));
+}
+
+export async function deleteWebsiteIssueReport(reportId: string): Promise<void> {
+  if (isSupabaseConfigured && supabase) {
+    const { error } = await supabase
+      .from('website_issue_reports')
+      .delete()
+      .eq('id', reportId);
+    if (error) throw error;
+    return;
+  }
+
+  const raw = localStorage.getItem(DEMO_WEBSITE_ISSUES_KEY);
+  const reports: WebsiteIssueReport[] = raw ? JSON.parse(raw) : [];
+  if (!reports.some((report) => report.id === reportId)) {
+    throw new Error('ไม่พบรายงานปัญหาเว็บไซต์');
+  }
+  localStorage.setItem(
+    DEMO_WEBSITE_ISSUES_KEY,
+    JSON.stringify(reports.filter((report) => report.id !== reportId))
+  );
 }
 
 // ---------------- Error Reports ----------------

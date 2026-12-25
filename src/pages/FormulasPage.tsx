@@ -1,8 +1,10 @@
 import katex from 'katex';
 import { Calculator, Search, Sigma } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { getCustomFormulas } from '../lib/storageService';
 
 interface FormulaItem {
+  id?: string;
   latex: string;
   label: string;
 }
@@ -179,10 +181,50 @@ function KatexFormula({ latex }: { latex: string }) {
 export function FormulasPage() {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ทั้งหมด');
+  const [customGroups, setCustomGroups] = useState<FormulaGroup[]>([]);
+  const [customFormulaError, setCustomFormulaError] = useState('');
+
+  useEffect(() => {
+    let mounted = true;
+    getCustomFormulas()
+      .then((formulas) => {
+        if (!mounted) return;
+        const grouped = new Map<string, FormulaItem[]>();
+        formulas.forEach((formula) => {
+          const items = grouped.get(formula.category) || [];
+          items.push({ id: formula.id, label: formula.label, latex: formula.latex });
+          grouped.set(formula.category, items);
+        });
+        setCustomGroups(
+          Array.from(grouped, ([category, items]) => ({ category, emoji: '✨', items }))
+        );
+      })
+      .catch((err) => {
+        if (mounted) {
+          setCustomFormulaError(err instanceof Error ? err.message : 'โหลดสูตรที่เพิ่มโดยแอดมินไม่สำเร็จ');
+        }
+      });
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const formulaGroups = useMemo(() => {
+    const groups = FORMULA_GROUPS.map((group) => ({ ...group, items: [...group.items] }));
+    customGroups.forEach((customGroup) => {
+      const existingGroup = groups.find((group) => group.category === customGroup.category);
+      if (existingGroup) {
+        existingGroup.items.push(...customGroup.items);
+      } else {
+        groups.push(customGroup);
+      }
+    });
+    return groups;
+  }, [customGroups]);
 
   const filteredGroups = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return FORMULA_GROUPS
+    return formulaGroups
       .filter((group) => selectedCategory === 'ทั้งหมด' || group.category === selectedCategory)
       .map((group) => ({
         ...group,
@@ -195,7 +237,7 @@ export function FormulasPage() {
         ),
       }))
       .filter((group) => group.items.length > 0);
-  }, [search, selectedCategory]);
+  }, [formulaGroups, search, selectedCategory]);
 
   const visibleFormulaCount = filteredGroups.reduce((count, group) => count + group.items.length, 0);
 
@@ -229,7 +271,7 @@ export function FormulasPage() {
           <span className="mr-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
             หมวดหมู่:
           </span>
-          {['ทั้งหมด', ...FORMULA_GROUPS.map((group) => group.category)].map((category) => (
+          {['ทั้งหมด', ...formulaGroups.map((group) => group.category)].map((category) => (
             <button
               key={category}
               type="button"
@@ -251,6 +293,12 @@ export function FormulasPage() {
         </div>
       </section>
 
+      {customFormulaError && (
+        <p role="status" className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300">
+          โหลดสูตรที่เพิ่มโดยแอดมินไม่สำเร็จ: {customFormulaError}
+        </p>
+      )}
+
       <div className="mt-6 space-y-6">
         {filteredGroups.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-[#D6CFC0] bg-[#FFFDF8]/90 p-10 text-center text-sm text-slate-500 dark:border-[#1E3A5F] dark:bg-[#0E2038]/90 dark:text-slate-400">
@@ -266,9 +314,9 @@ export function FormulasPage() {
                 {group.emoji} {group.category}
               </h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                {group.items.map((item) => (
+                {group.items.map((item, index) => (
                   <div
-                    key={item.label}
+                    key={item.id || `${item.label}-${index}`}
                     className="rounded-xl border border-[#E4DFD1]/80 bg-[#F3EFE4]/55 p-3.5 dark:border-[#1E3A5F] dark:bg-[#0B192D]/80"
                   >
                     <div className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">

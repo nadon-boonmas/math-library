@@ -5,6 +5,7 @@ import {
   Lock,
   LogIn,
   LogOut,
+  MessageSquareWarning,
   Menu,
   ShieldCheck,
   User,
@@ -14,6 +15,7 @@ import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { isSupabaseConfigured } from '../lib/supabase';
+import { WebsiteIssueReportModal } from './WebsiteIssueReportModal';
 import { ThemeToggle } from './ThemeToggle';
 
 interface NavbarProps {
@@ -26,6 +28,7 @@ export function Navbar({ darkMode, onToggleDark }: NavbarProps) {
   const { user, isAdmin, openAuthModal, openProfileModal, logout } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [websiteIssueOpen, setWebsiteIssueOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -53,6 +56,19 @@ export function Navbar({ darkMode, onToggleDark }: NavbarProps) {
     .trim()
     .charAt(0)
     .toUpperCase();
+
+  const handleWebsiteIssueClick = () => {
+    if (user) {
+      setWebsiteIssueOpen(true);
+      return;
+    }
+
+    openAuthModal({
+      mode: 'login',
+      message: 'กรุณาเข้าสู่ระบบก่อนส่งรายงานปัญหาเว็บไซต์',
+      onSuccess: () => setWebsiteIssueOpen(true),
+    });
+  };
 
   return (
     <header className="sticky top-0 z-40 border-b border-[#E4DFD1] bg-[#FFFDF8]/90 backdrop-blur-md transition-colors duration-300 dark:border-[#1E3A5F] dark:bg-[#0B192E]/90">
@@ -100,6 +116,15 @@ export function Navbar({ darkMode, onToggleDark }: NavbarProps) {
               </Link>
             );
           })}
+
+          <button
+            type="button"
+            onClick={handleWebsiteIssueClick}
+            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-[#F3EFE4] hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#132948] dark:hover:text-white"
+          >
+            <MessageSquareWarning className="h-4 w-4" />
+            แจ้งปัญหาเว็บ
+          </button>
 
           <ThemeToggle
             darkMode={darkMode}
@@ -269,6 +294,18 @@ export function Navbar({ darkMode, onToggleDark }: NavbarProps) {
               );
             })}
 
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                handleWebsiteIssueClick();
+              }}
+              className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-300"
+            >
+              <MessageSquareWarning className="h-4 w-4" />
+              แจ้งปัญหาเว็บไซต์
+            </button>
+
             {user ? (
               <div className="mt-2 border-t border-[#E4DFD1] pt-2 dark:border-[#1E3A5F]">
                 <button
@@ -309,6 +346,9 @@ export function Navbar({ darkMode, onToggleDark }: NavbarProps) {
             )}
           </div>
         </div>
+      )}
+      {websiteIssueOpen && user && (
+        <WebsiteIssueReportModal user={user} onClose={() => setWebsiteIssueOpen(false)} />
       )}
     </header>
   );

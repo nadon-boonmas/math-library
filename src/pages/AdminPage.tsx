@@ -11,11 +11,14 @@ import {
   Plus,
   QrCode,
   RefreshCw,
+  MessageSquareWarning,
+  Sigma,
   Settings2,
   ShieldCheck,
   Trash2,
   Upload,
 } from 'lucide-react';
+import katex from 'katex';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ShareModal } from '../components/ShareModal';
@@ -23,26 +26,47 @@ import { useAuth } from '../contexts/AuthContext';
 import { formatFileSize } from '../lib/pdfUtils';
 import {
   deleteDocument,
+  deleteCustomFormula,
   deleteLibraryCategory,
   deleteErrorReport,
+  deleteWebsiteIssueReport,
   getDocuments,
+  getCustomFormulas,
   getErrorReports,
   getLibraryCategories,
+  getWebsiteIssueReports,
   replaceDocumentPdf,
   saveLibraryCategory,
+  saveCustomFormula,
   updateDocumentMetadata,
   updateErrorReportStatus,
+  updateWebsiteIssueReportStatus,
   uploadDocument,
 } from '../lib/storageService';
 import { isSupabaseConfigured } from '../lib/supabase';
 import {
   type CategoryKind,
+  type CustomFormula,
   type LibraryCategory,
   type ErrorReport,
   type MathDocument,
+  type WebsiteIssueReport,
 } from '../types';
 
-type AdminTab = 'documents' | 'upload' | 'reports' | 'categories';
+type AdminTab = 'documents' | 'upload' | 'reports' | 'website-issues' | 'formulas' | 'categories';
+
+const DEFAULT_FORMULA_CATEGORIES = [
+  'พื้นฐานและร้อยละ',
+  'พีชคณิต',
+  'เลขยกกำลังและราก',
+  'เรขาคณิต',
+  'พิกัดและกราฟ',
+  'ตรีโกณมิติ',
+  'ลำดับและอนุกรม',
+  'สถิติและความน่าจะเป็น',
+  'แคลคูลัส',
+  'ทฤษฎีจำนวน',
+];
 
 function extractErrorMessage(err: unknown, fallback: string): string {
   if (!err) return fallback;
@@ -81,8 +105,18 @@ export function AdminPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('documents');
   const [docs, setDocs] = useState<MathDocument[]>([]);
   const [reports, setReports] = useState<ErrorReport[]>([]);
+  const [websiteIssues, setWebsiteIssues] = useState<WebsiteIssueReport[]>([]);
+  const [customFormulas, setCustomFormulas] = useState<CustomFormula[]>([]);
   const [categories, setCategories] = useState<LibraryCategory[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
+
+  // Custom formula management
+  const [formulaCategory, setFormulaCategory] = useState('');
+  const [formulaLabel, setFormulaLabel] = useState('');
+  const [formulaLatex, setFormulaLatex] = useState('');
+  const [editingFormula, setEditingFormula] = useState<CustomFormula | null>(null);
+  const [savingFormula, setSavingFormula] = useState(false);
+  const [formulaError, setFormulaError] = useState('');
 
   // Category management
   const [categoryKind, setCategoryKind] = useState<CategoryKind>('grade');
@@ -125,14 +159,18 @@ export function AdminPage() {
   const loadDashboardData = async () => {
     setDataLoading(true);
     try {
-      const [docsData, reportsData, categoriesData] = await Promise.all([
+      const [docsData, reportsData, categoriesData, formulasData, websiteIssuesData] = await Promise.all([
         getDocuments(true),
         getErrorReports(),
         getLibraryCategories(),
+        getCustomFormulas(true),
+        getWebsiteIssueReports(),
       ]);
       setDocs(docsData);
       setReports(reportsData);
       setCategories(categoriesData);
+      setCustomFormulas(formulasData);
+      setWebsiteIssues(websiteIssuesData);
     } finally {
       setDataLoading(false);
     }
@@ -148,18 +186,25 @@ export function AdminPage() {
     const totalViews = docs.reduce((sum, d) => sum + d.view_count, 0);
     const totalDownloads = docs.reduce((sum, d) => sum + d.download_count, 0);
     const pendingReports = reports.filter((r) => r.status === 'pending').length;
+    const pendingWebsiteIssues = websiteIssues.filter((report) => report.status === 'pending').length;
     return {
       totalDocs: docs.length,
       totalViews,
       totalDownloads,
       pendingReports,
+      pendingWebsiteIssues,
     };
-  }, [docs, reports]);
+  }, [docs, reports, websiteIssues]);
 
   const filteredReports = useMemo(() => {
     if (reportFilter === 'all') return reports;
     return reports.filter((r) => r.status === reportFilter);
   }, [reports, reportFilter]);
+
+  const filteredWebsiteIssues = useMemo(() => {
+    if (reportFilter === 'all') return websiteIssues;
+    return websiteIssues.filter((report) => report.status === reportFilter);
+  }, [websiteIssues, reportFilter]);
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
@@ -362,6 +407,108 @@ export function AdminPage() {
       setCategories((prev) => prev.filter((item) => item.id !== category.id));
     } catch (err) {
       alert(err instanceof Error ? err.message : 'ลบหมวดหมู่ไม่สำเร็จ');
+    }
+  };
+
+  const resetFormulaForm = () => {
+    setEditingFormula(null);
+    setFormulaCategory('');
+    setFormulaLabel('');
+    setFormulaLatex('');
+    setFormulaError('');
+  };
+
+  const openFormulaEditor = (formula: CustomFormula) => {
+    setEditingFormula(formula);
+    setFormulaCategory(formula.category);
+    setFormulaLabel(formula.label);
+    setFormulaLatex(formula.latex);
+    setFormulaError('');
+  };
+
+  const handleSaveFormula = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!user) {
+      setFormulaError('กรุณาเข้าสู่ระบบผู้ดูแลก่อนบันทึกสูตร');
+      return;
+    }
+    const category = formulaCategory.trim();
+    const label = formulaLabel.trim();
+    const latex = formulaLatex.trim();
+    if (!category || !label || !latex) {
+      setFormulaError('กรุณากรอกหมวดหมู่ ชื่อสูตร และนิพจน์ LaTeX ให้ครบ');
+      return;
+    }
+
+    try {
+      katex.renderToString(latex, { throwOnError: true });
+    } catch (err) {
+      setFormulaError(err instanceof Error ? `นิพจน์ LaTeX ไม่ถูกต้อง: ${err.message}` : 'นิพจน์ LaTeX ไม่ถูกต้อง');
+      return;
+    }
+
+    setSavingFormula(true);
+    setFormulaError('');
+    try {
+      const saved = await saveCustomFormula({
+        id: editingFormula?.id,
+        category,
+        label,
+        latex,
+        created_by: user.id,
+        is_published: true,
+      });
+      setCustomFormulas((prev) => {
+        const next = editingFormula
+          ? prev.map((formula) => (formula.id === saved.id ? saved : formula))
+          : [saved, ...prev];
+        return next.sort((a, b) => a.category.localeCompare(b.category, 'th'));
+      });
+      resetFormulaForm();
+    } catch (err) {
+      setFormulaError(err instanceof Error ? err.message : 'บันทึกสูตรไม่สำเร็จ');
+    } finally {
+      setSavingFormula(false);
+    }
+  };
+
+  const handleDeleteFormula = async (formula: CustomFormula) => {
+    if (!confirm(`ยืนยันการลบสูตร "${formula.label}" ?`)) return;
+    try {
+      await deleteCustomFormula(formula.id);
+      setCustomFormulas((prev) => prev.filter((item) => item.id !== formula.id));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'ลบสูตรไม่สำเร็จ');
+    }
+  };
+
+  const handleToggleWebsiteIssueStatus = async (report: WebsiteIssueReport) => {
+    const nextStatus = report.status === 'pending' ? 'resolved' : 'pending';
+    try {
+      await updateWebsiteIssueReportStatus(report.id, nextStatus);
+      setWebsiteIssues((prev) =>
+        prev.map((item) =>
+          item.id === report.id
+            ? {
+                ...item,
+                status: nextStatus,
+                resolved_at: nextStatus === 'resolved' ? new Date().toISOString() : null,
+              }
+            : item
+        )
+      );
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'อัปเดตสถานะรายงานไม่สำเร็จ');
+    }
+  };
+
+  const handleDeleteWebsiteIssue = async (report: WebsiteIssueReport) => {
+    if (!confirm(`ยืนยันการลบรายงาน "${report.title}" ?`)) return;
+    try {
+      await deleteWebsiteIssueReport(report.id);
+      setWebsiteIssues((prev) => prev.filter((item) => item.id !== report.id));
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'ลบรายงานไม่สำเร็จ');
     }
   };
 
@@ -585,7 +732,7 @@ export function AdminPage() {
       </div>
 
       {/* Stats */}
-      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 p-4 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0E2038]/95">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
             เอกสารทั้งหมด
@@ -621,6 +768,19 @@ export function AdminPage() {
           <div className="mt-1 flex items-center gap-2 text-2xl font-bold text-amber-600 dark:text-amber-400">
             {stats.pendingReports}
             {stats.pendingReports > 0 && <AlertTriangle className="h-5 w-5" />}
+          </div>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('website-issues')}
+          className="rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 p-4 text-left shadow-sm transition hover:border-rose-300 dark:border-[#1E3A5F] dark:bg-[#0E2038]/95"
+        >
+          <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+            ปัญหาเว็บไซต์ (รอตรวจสอบ)
+          </div>
+          <div className="mt-1 flex items-center gap-2 text-2xl font-bold text-rose-600 dark:text-rose-400">
+            {stats.pendingWebsiteIssues}
+            {stats.pendingWebsiteIssues > 0 && <MessageSquareWarning className="h-5 w-5" />}
           </div>
         </button>
       </div>
@@ -664,6 +824,35 @@ export function AdminPage() {
               {stats.pendingReports}
             </span>
           )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('website-issues')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            activeTab === 'website-issues'
+              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          <MessageSquareWarning className="h-4 w-4" />
+          ปัญหาเว็บไซต์
+          {stats.pendingWebsiteIssues > 0 && (
+            <span className="rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-bold text-white">
+              {stats.pendingWebsiteIssues}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('formulas')}
+          className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition ${
+            activeTab === 'formulas'
+              ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+              : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800'
+          }`}
+        >
+          <Sigma className="h-4 w-4" />
+          จัดการสูตร ({customFormulas.length})
         </button>
         <button
           type="button"
@@ -1207,6 +1396,244 @@ export function AdminPage() {
                     </div>
                   </div>
                 </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {activeTab === 'formulas' && (
+        <div className="mt-5 grid gap-5 lg:grid-cols-[380px_1fr]">
+          <form
+            onSubmit={handleSaveFormula}
+            className="h-fit space-y-4 rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 p-5 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0E2038]/95"
+          >
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                {editingFormula ? 'แก้ไขสูตร' : 'เพิ่มสูตรใหม่'}
+              </h2>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                สูตรจะแสดงให้ผู้เข้าชมเห็นทันทีหลังบันทึก
+              </p>
+            </div>
+            <div>
+              <label htmlFor="formula-category" className="mb-1.5 block text-xs font-semibold">
+                หมวดหมู่
+              </label>
+              <input
+                id="formula-category"
+                required
+                maxLength={80}
+                list="formula-category-options"
+                value={formulaCategory}
+                onChange={(event) => setFormulaCategory(event.target.value)}
+                placeholder="เลือกหรือพิมพ์หมวดใหม่"
+                className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+              />
+              <datalist id="formula-category-options">
+                {[...new Set([...DEFAULT_FORMULA_CATEGORIES, ...customFormulas.map((formula) => formula.category)])]
+                  .sort((a, b) => a.localeCompare(b, 'th'))
+                  .map((category) => <option key={category} value={category} />)}
+              </datalist>
+            </div>
+            <div>
+              <label htmlFor="formula-label" className="mb-1.5 block text-xs font-semibold">
+                ชื่อสูตร
+              </label>
+              <input
+                id="formula-label"
+                required
+                maxLength={120}
+                value={formulaLabel}
+                onChange={(event) => setFormulaLabel(event.target.value)}
+                placeholder="เช่น สูตรหาพื้นที่วงกลม"
+                className="w-full rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3.5 py-2.5 text-sm outline-none focus:border-indigo-500 dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+              />
+            </div>
+            <div>
+              <label htmlFor="formula-latex" className="mb-1.5 block text-xs font-semibold">
+                สูตร LaTeX
+              </label>
+              <textarea
+                id="formula-latex"
+                required
+                maxLength={2000}
+                rows={4}
+                spellCheck={false}
+                value={formulaLatex}
+                onChange={(event) => setFormulaLatex(event.target.value)}
+                placeholder="เช่น A = \\pi r^2"
+                className="w-full resize-y rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3.5 py-2.5 font-mono text-sm outline-none focus:border-indigo-500 dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-white"
+              />
+              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                ใช้คำสั่ง LaTeX เช่น \frac{'{a}{b}'} สำหรับเศษส่วน และ \sqrt{'{x}'} สำหรับรากที่สอง
+              </p>
+            </div>
+            {formulaError && (
+              <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-600 dark:bg-rose-950/50 dark:text-rose-300">
+                {formulaError}
+              </p>
+            )}
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={savingFormula}
+                className="flex-1 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {savingFormula ? 'กำลังบันทึก...' : editingFormula ? 'บันทึกการแก้ไข' : 'เพิ่มสูตร'}
+              </button>
+              {editingFormula && (
+                <button
+                  type="button"
+                  onClick={resetFormulaForm}
+                  className="rounded-xl border border-slate-200 px-3 py-2.5 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                >
+                  ยกเลิก
+                </button>
+              )}
+            </div>
+          </form>
+
+          <section className="rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 p-5 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0E2038]/95">
+            <h2 className="text-base font-bold text-slate-900 dark:text-white">
+              สูตรที่แอดมินเพิ่ม ({customFormulas.length})
+            </h2>
+            {customFormulas.length === 0 ? (
+              <p className="mt-4 rounded-xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+                ยังไม่มีสูตรที่เพิ่มเอง
+              </p>
+            ) : (
+              <div className="mt-3 divide-y divide-slate-100 dark:divide-slate-800">
+                {customFormulas.map((formula) => (
+                  <div key={formula.id} className="flex flex-col gap-3 py-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                        {formula.category}
+                      </span>
+                      <h3 className="mt-1.5 text-sm font-bold text-slate-900 dark:text-white">
+                        {formula.label}
+                      </h3>
+                      <code className="mt-1 block break-all text-xs text-slate-500 dark:text-slate-400">
+                        {formula.latex}
+                      </code>
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => openFormulaEditor(formula)}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs text-indigo-600 dark:border-slate-700 dark:text-sky-300"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        แก้ไข
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteFormula(formula)}
+                        className="rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs text-rose-600 dark:border-rose-900"
+                      >
+                        ลบ
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {activeTab === 'website-issues' && (
+        <div className="mt-5 space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ['all', 'ทั้งหมด'],
+                ['pending', 'รอตรวจสอบ'],
+                ['resolved', 'จัดการแล้ว'],
+              ] as const
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setReportFilter(key)}
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
+                  reportFilter === key
+                    ? 'bg-indigo-600 text-white'
+                    : 'border border-[#E4DFD1] bg-[#FFFDF8]/95 text-slate-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {filteredWebsiteIssues.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
+              ไม่มีรายงานปัญหาเว็บไซต์ในหมวดนี้
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {filteredWebsiteIssues.map((report) => (
+                <article
+                  key={report.id}
+                  className="rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 p-5 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0E2038]/95"
+                >
+                  <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                          report.status === 'pending'
+                            ? 'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
+                            : 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300'
+                        }`}>
+                          {report.status === 'pending' ? 'รอตรวจสอบ' : 'จัดการแล้ว'}
+                        </span>
+                        <span className="text-xs text-slate-400">
+                          {new Date(report.created_at).toLocaleString('th-TH')}
+                        </span>
+                      </div>
+                      <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-white">
+                        {report.title}
+                      </h3>
+                      <p className="mt-2 whitespace-pre-wrap rounded-xl bg-slate-50 p-3 text-sm text-slate-700 dark:bg-slate-800/70 dark:text-slate-200">
+                        {report.description}
+                      </p>
+                      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                        ผู้แจ้ง: {report.reporter_name || 'ไม่ระบุชื่อ'} ({report.reporter_email})
+                      </p>
+                      {report.page_url && (
+                        <a
+                          href={report.page_url}
+                          className="mt-1 inline-flex items-center gap-1 text-xs text-indigo-600 hover:underline dark:text-sky-400"
+                        >
+                          หน้าที่พบปัญหา: {report.page_url}
+                          <ExternalLink className="h-3 w-3" />
+                        </a>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleToggleWebsiteIssueStatus(report)}
+                        className={`rounded-xl px-3 py-2 text-xs font-semibold ${
+                          report.status === 'pending'
+                            ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                            : 'border border-slate-200 text-slate-600 dark:border-slate-700 dark:text-slate-300'
+                        }`}
+                      >
+                        {report.status === 'pending' ? 'ทำเครื่องหมายจัดการแล้ว' : 'เปิดสถานะรอตรวจสอบ'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteWebsiteIssue(report)}
+                        aria-label={`ลบรายงาน ${report.title}`}
+                        className="rounded-xl border border-rose-200 p-2 text-rose-600 dark:border-rose-900"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                </article>
               ))}
             </div>
           )}

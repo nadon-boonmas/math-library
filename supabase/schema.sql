@@ -79,6 +79,33 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now()
 );
 
+-- 3.1 สูตรคณิตศาสตร์ที่แอดมินเพิ่มได้
+create table if not exists public.math_formulas (
+  id uuid primary key default gen_random_uuid(),
+  category text not null,
+  label text not null,
+  latex text not null,
+  created_by uuid references public.profiles(id) on delete set null,
+  is_published boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+-- 3.2 รายงานปัญหาเว็บไซต์จากผู้ใช้ที่ล็อกอินแล้ว
+create table if not exists public.website_issue_reports (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  reporter_email text not null default '',
+  reporter_name text not null default '',
+  title text not null,
+  description text not null,
+  page_url text not null default '',
+  status text not null default 'pending' check (status in ('pending', 'resolved')),
+  admin_note text not null default '',
+  created_at timestamptz not null default now(),
+  resolved_at timestamptz
+);
+
 -- Index สำหรับการค้นหาและจัดเรียง
 create index if not exists idx_documents_grade on public.documents (grade);
 create index if not exists idx_documents_material_type on public.documents (material_type);
@@ -86,6 +113,8 @@ create index if not exists idx_documents_created_at on public.documents (created
 create index if not exists idx_error_reports_status on public.error_reports (status, created_at desc);
 create index if not exists idx_profiles_role on public.profiles (role);
 create index if not exists idx_library_categories_kind on public.library_categories (kind, sort_order);
+create index if not exists idx_math_formulas_category on public.math_formulas (category, created_at desc);
+create index if not exists idx_website_issue_reports_status on public.website_issue_reports (status, created_at desc);
 
 -- Trigger อัปเดต updated_at อัตโนมัติ
 create or replace function public.handle_updated_at()
@@ -111,6 +140,11 @@ create trigger set_library_categories_updated_at
 drop trigger if exists set_profiles_updated_at on public.profiles;
 create trigger set_profiles_updated_at
   before update on public.profiles
+  for each row execute function public.handle_updated_at();
+
+drop trigger if exists set_math_formulas_updated_at on public.math_formulas;
+create trigger set_math_formulas_updated_at
+  before update on public.math_formulas
   for each row execute function public.handle_updated_at();
 
 -- Trigger สร้างโปรไฟล์อัตโนมัติเมื่อผู้ใช้สมัครสมาชิกหรือล็อกอิน OAuth ครั้งแรก
@@ -241,16 +275,19 @@ grant select on table public.documents to anon, authenticated;
 grant insert, update, delete on table public.documents to authenticated;
 grant select on table public.library_categories to anon, authenticated;
 grant insert, update, delete on table public.library_categories to authenticated;
-
+grant select on table public.math_formulas to anon, authenticated;
+grant insert, update, delete on table public.math_formulas to authenticated;
 grant insert on table public.error_reports to anon, authenticated;
 grant select, update, delete on table public.error_reports to authenticated;
-
+grant insert, select, update, delete on table public.website_issue_reports to authenticated;
 grant select, insert, update on table public.profiles to authenticated;
 
 alter table public.documents enable row level security;
 alter table public.error_reports enable row level security;
 alter table public.profiles enable row level security;
 alter table public.library_categories enable row level security;
+alter table public.math_formulas enable row level security;
+alter table public.website_issue_reports enable row level security;
 
 -- นโยบายของ profiles: อ่าน/สร้าง/แก้ไขชื่อโปรไฟล์ของตัวเองได้, admin ดูโปรไฟล์ทั้งหมดได้
 drop policy if exists "Users can view own profile" on public.profiles;
@@ -295,6 +332,58 @@ create policy "Authenticated admin can update library categories"
 drop policy if exists "Authenticated admin can delete library categories" on public.library_categories;
 create policy "Authenticated admin can delete library categories"
   on public.library_categories for delete
+  to authenticated
+  using (public.is_admin());
+
+-- นโยบายของ math_formulas: ทุกคนอ่านสูตรที่เผยแพร่แล้วได้, เฉพาะ admin จัดการได้
+drop policy if exists "Public can view published math formulas" on public.math_formulas;
+create policy "Public can view published math formulas"
+  on public.math_formulas for select
+  to anon, authenticated
+  using (is_published = true or public.is_admin());
+
+drop policy if exists "Authenticated admin can insert math formulas" on public.math_formulas;
+create policy "Authenticated admin can insert math formulas"
+  on public.math_formulas for insert
+  to authenticated
+  with check (public.is_admin() and (created_by = auth.uid() or created_by is null));
+
+drop policy if exists "Authenticated admin can update math formulas" on public.math_formulas;
+create policy "Authenticated admin can update math formulas"
+  on public.math_formulas for update
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "Authenticated admin can delete math formulas" on public.math_formulas;
+create policy "Authenticated admin can delete math formulas"
+  on public.math_formulas for delete
+  to authenticated
+  using (public.is_admin());
+
+-- ผู้ใช้ที่ล็อกอินส่งรายงานปัญหาของตนได้, อ่าน/จัดการได้เฉพาะ admin
+drop policy if exists "Authenticated users can submit website issue reports" on public.website_issue_reports;
+create policy "Authenticated users can submit website issue reports"
+  on public.website_issue_reports for insert
+  to authenticated
+  with check (auth.uid() = user_id);
+
+drop policy if exists "Authenticated admin can view website issue reports" on public.website_issue_reports;
+create policy "Authenticated admin can view website issue reports"
+  on public.website_issue_reports for select
+  to authenticated
+  using (public.is_admin());
+
+drop policy if exists "Authenticated admin can update website issue reports" on public.website_issue_reports;
+create policy "Authenticated admin can update website issue reports"
+  on public.website_issue_reports for update
+  to authenticated
+  using (public.is_admin())
+  with check (public.is_admin());
+
+drop policy if exists "Authenticated admin can delete website issue reports" on public.website_issue_reports;
+create policy "Authenticated admin can delete website issue reports"
+  on public.website_issue_reports for delete
   to authenticated
   using (public.is_admin());
 

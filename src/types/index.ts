@@ -52,6 +52,31 @@ export interface ErrorReport {
   resolved_at: string | null;
 }
 
+export interface CustomFormula {
+  id: string;
+  category: string;
+  label: string;
+  latex: string;
+  created_by: string;
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WebsiteIssueReport {
+  id: string;
+  user_id: string;
+  reporter_email: string;
+  reporter_name: string;
+  title: string;
+  description: string;
+  page_url: string;
+  status: ReportStatus;
+  admin_note: string;
+  created_at: string;
+  resolved_at: string | null;
+}
+
 export type UserRole = 'user' | 'admin';
 
 export interface UserProfile {
