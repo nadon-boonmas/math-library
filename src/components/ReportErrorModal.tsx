@@ -50,7 +50,7 @@ export function ReportErrorModal({ doc, defaultPage, onClose }: ReportErrorModal
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
+        className="w-full max-w-md rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8] p-6 shadow-2xl dark:border-[#1E3A5F] dark:bg-[#0E2038]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
@@ -70,7 +70,7 @@ export function ReportErrorModal({ doc, defaultPage, onClose }: ReportErrorModal
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-[#F3EFE4] hover:text-slate-600 dark:hover:bg-[#132948]"
           >
             <X className="h-5 w-5" />
           </button>

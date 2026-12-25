@@ -3,17 +3,186 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+:root {
+  --math-bg: #faf8f2;
+  --math-surface: #fffdf8;
+  --math-surface-muted: #f3efe4;
+  --math-border: #e4dfd1;
+  --math-ink: #1e293b;
+  --math-grid-minor: rgba(79, 70, 229, 0.05);
+  --math-grid-major: rgba(79, 70, 229, 0.11);
+  --math-accent: #4338ca;
+  --spiral-x: 90%;
+  --spiral-y: 36px;
+}
+
+.dark {
+  --math-bg: #081426;
+  --math-surface: #0e2038;
+  --math-surface-muted: #0b192d;
+  --math-border: #1e3a5f;
+  --math-ink: #e2e8f0;
+  --math-grid-minor: rgba(56, 189, 248, 0.06);
+  --math-grid-major: rgba(56, 189, 248, 0.13);
+  --math-accent: #38bdf8;
+}
+
 @layer base {
   html {
     font-family: "Noto Sans Thai", system-ui, -apple-system, sans-serif;
     scroll-behavior: smooth;
+    background-color: var(--math-bg);
+    color: var(--math-ink);
   }
 
   body {
-    @apply bg-slate-50 text-slate-900 antialiased transition-colors duration-200 dark:bg-slate-950 dark:text-slate-100;
+    background-color: var(--math-bg);
+    color: var(--math-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 450ms ease, color 350ms ease;
   }
 }
 
 .font-serif-thai {
   font-family: "Noto Serif Thai", "Noto Sans Thai", serif;
+}
+
+/* ==========================================================================
+   Math Graph Paper & Blueprint Grids
+   ========================================================================== */
+.math-grid-bg {
+  background-image:
+    linear-gradient(to right, var(--math-grid-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--math-grid-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--math-grid-minor) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--math-grid-minor) 1px, transparent 1px);
+  background-size:
+    120px 120px,
+    120px 120px,
+    24px 24px,
+    24px 24px;
+  background-position: -1px -1px;
+}
+
+/* ==========================================================================
+   Ambient Geometric Slow Rotation
+   ========================================================================== */
+@keyframes math-orbit-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes math-orbit-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+.animate-math-orbit-slow {
+  animation: math-orbit-slow 75s linear infinite;
+}
+
+.animate-math-orbit-reverse {
+  animation: math-orbit-reverse 90s linear infinite;
+}
+
+/* ==========================================================================
+   Golden Spiral Theme Transition (View Transitions API + Overlay Guide)
+   ========================================================================== */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 2;
+  animation: golden-spiral-reveal 800ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes golden-spiral-reveal {
+  0% {
+    clip-path: circle(0px at var(--spiral-x) var(--spiral-y));
+  }
+  35% {
+    clip-path: circle(42vmax at var(--spiral-x) var(--spiral-y));
+  }
+  100% {
+    clip-path: circle(155vmax at var(--spiral-x) var(--spiral-y));
+  }
+}
+
+@keyframes golden-arc-draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.95;
+  }
+  75% {
+    stroke-dashoffset: 0;
+    opacity: 0.85;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+
+@keyframes golden-ring-expand {
+  0% {
+    transform: scale(0.15) rotate(-30deg);
+    opacity: 0.9;
+  }
+  70% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(2.6) rotate(45deg);
+    opacity: 0;
+  }
+}
+
+.animate-golden-arc {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: golden-arc-draw 800ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-golden-ring {
+  transform-origin: center;
+  animation: golden-ring-expand 800ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* ==========================================================================
+   Reduced Motion Support
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .animate-math-orbit-slow,
+  .animate-math-orbit-reverse {
+    animation: none !important;
+  }
+
+  ::view-transition-new(root) {
+    animation: none !important;
+  }
+
+  .animate-golden-arc,
+  .animate-golden-ring {
+    animation: none !important;
+    opacity: 0 !important;
+  }
 }

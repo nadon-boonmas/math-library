@@ -110,22 +110,48 @@ export function LibraryPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6">
       {/* Hero Banner */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 p-6 text-white shadow-lg sm:p-10">
+      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-700 via-indigo-800 to-slate-900 p-6 text-white shadow-lg transition-colors duration-500 dark:border dark:border-[#1E3A5F] dark:from-[#0A192F] dark:via-[#0F294A] dark:to-[#0C3559] sm:p-10">
+        {/* Subtle Graph / Blueprint Grid inside Hero */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 opacity-20 dark:opacity-30"
+          style={{
+            backgroundImage:
+              'linear-gradient(to right, rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.14) 1px, transparent 1px)',
+            backgroundSize: '32px 32px',
+          }}
+        />
+        {/* Golden Spiral & Geometric Compass Accent */}
+        <svg
+          aria-hidden="true"
+          viewBox="0 0 320 240"
+          fill="none"
+          className="pointer-events-none absolute -right-8 -bottom-10 h-60 w-80 text-white/15 transition-colors duration-500 dark:text-sky-300/20"
+        >
+          <rect x="30" y="20" width="260" height="161" stroke="currentColor" strokeWidth="1" />
+          <circle cx="191" cy="119" r="61" stroke="currentColor" strokeWidth="0.9" strokeDasharray="4 4" />
+          <path
+            d="M 30 181 A 161 161 0 0 1 191 20 A 99 99 0 0 1 290 119 A 62 62 0 0 1 228 181 A 37 37 0 0 1 191 144"
+            stroke="currentColor"
+            strokeWidth="1.5"
+          />
+        </svg>
+
         <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm">
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm dark:bg-sky-400/15 dark:text-sky-200">
             <Sparkles className="h-3.5 w-3.5" />
             เปิดอ่านและดาวน์โหลดฟรี ไม่ต้องล็อกอิน
           </div>
           <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-4xl">
             คลังเอกสารคณิตศาสตร์ ม.1 – ม.6
           </h1>
-          <p className="mt-2 text-sm text-indigo-100 sm:text-base">
+          <p className="mt-2 text-sm text-indigo-100 dark:text-sky-100/80 sm:text-base">
             รวมใบงาน สรุปเนื้อหา แบบฝึกหัด และเฉลยละเอียด เปิดอ่าน PDF บนเว็บได้ทันที
             หรือสแกน QR Code เพื่อเปิดบนมือถือและแท็บเล็ต
           </p>
 
           {/* Search Bar */}
-          <div className="mt-6 flex items-center rounded-2xl bg-white p-1.5 shadow-md dark:bg-slate-900">
+          <div className="mt-6 flex items-center rounded-2xl border border-white/20 bg-[#FFFDF8] p-1.5 shadow-md dark:border-[#1E3A5F] dark:bg-[#0B192D]">
             <Search className="ml-3 h-5 w-5 shrink-0 text-slate-400" />
             <input
               type="text"
@@ -138,7 +164,7 @@ export function LibraryPage() {
               <button
                 type="button"
                 onClick={() => setSearch('')}
-                className="mr-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="mr-1.5 rounded-lg px-2.5 py-1 text-xs font-medium text-slate-500 hover:bg-[#F3EFE4] dark:hover:bg-[#132948]"
               >
                 ล้าง
               </button>
@@ -147,13 +173,13 @@ export function LibraryPage() {
         </div>
 
         {/* Decorative math symbols */}
-        <div className="pointer-events-none absolute -right-6 -bottom-8 select-none text-[140px] font-bold leading-none text-white/10">
+        <div className="pointer-events-none absolute right-6 bottom-3 select-none text-6xl font-bold leading-none text-white/10 dark:text-sky-300/10 sm:text-7xl">
           ∑∫π
         </div>
       </section>
 
       {/* Filters */}
-      <section className="mt-6 space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+      <section className="mt-6 space-y-4 rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 p-4 shadow-sm backdrop-blur-sm transition-colors duration-300 dark:border-[#1E3A5F] dark:bg-[#0E2038]/95 sm:p-5">
         {/* Grade Pills */}
         <div className="flex flex-wrap items-center gap-2">
           <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
@@ -170,8 +196,8 @@ export function LibraryPage() {
               }}
               className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition ${
                 selectedGrade === grade
-                  ? 'bg-indigo-600 text-white shadow-sm'
-                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                  ? 'bg-indigo-600 text-white shadow-sm dark:bg-sky-500 dark:text-slate-950'
+                  : 'bg-[#F3EFE4] text-slate-700 hover:bg-[#E8E2D2] dark:bg-[#0B192D] dark:text-slate-300 dark:hover:bg-[#132948]'
               }`}
             >
               {grade}
@@ -180,7 +206,7 @@ export function LibraryPage() {
         </div>
 
         {/* Material Type + Topic + Sort */}
-        <div className="flex flex-col gap-3 border-t border-slate-100 pt-3 dark:border-slate-800 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 border-t border-[#E4DFD1]/80 pt-3 dark:border-[#1E3A5F] lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             <span className="mr-1 text-xs font-semibold text-slate-500 dark:text-slate-400">
               ประเภทสื่อ:
@@ -192,8 +218,8 @@ export function LibraryPage() {
                 onClick={() => setSelectedType(type)}
                 className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${
                   selectedType === type
-                    ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                    : 'border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300'
+                    ? 'bg-slate-900 text-white dark:bg-sky-100 dark:text-slate-950'
+                    : 'border border-[#E4DFD1] bg-[#FFFDF8] text-slate-600 hover:bg-[#F3EFE4] dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-slate-300 dark:hover:bg-[#132948]'
                 }`}
               >
                 {type}
@@ -206,7 +232,7 @@ export function LibraryPage() {
               value={selectedTopic}
               onChange={(e) => setSelectedTopic(e.target.value)}
               aria-label="กรองตามบทเรียน"
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-slate-200"
             >
               <option value="ทั้งหมด">บทเรียน: ทั้งหมด</option>
               {availableTopics.map((topic) => (
@@ -220,7 +246,7 @@ export function LibraryPage() {
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortOption)}
               aria-label="เรียงลำดับ"
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+              className="rounded-xl border border-[#E4DFD1] bg-[#F3EFE4]/70 px-3 py-1.5 text-xs font-medium text-slate-700 outline-none dark:border-[#1E3A5F] dark:bg-[#0B192D] dark:text-slate-200"
             >
               <option value="newest">เรียง: ใหม่ล่าสุด</option>
               <option value="views">เรียง: ยอดเปิดดูสูงสุด</option>
@@ -248,7 +274,7 @@ export function LibraryPage() {
           {[1, 2, 3].map((n) => (
             <div
               key={n}
-              className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+              className="h-80 animate-pulse rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8] dark:border-[#1E3A5F] dark:bg-[#0E2038]"
             />
           ))}
         </div>
@@ -257,7 +283,7 @@ export function LibraryPage() {
           {error}
         </div>
       ) : filteredDocs.length === 0 ? (
-        <div className="mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-900">
+        <div className="mt-6 flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#D6CFC0] bg-[#FFFDF8]/90 p-12 text-center dark:border-[#1E3A5F] dark:bg-[#0E2038]/90">
           <FileText className="h-12 w-12 text-slate-300 dark:text-slate-600" />
           <h3 className="mt-3 text-base font-semibold text-slate-900 dark:text-white">
             ไม่พบเอกสารที่ตรงกับเงื่อนไข
@@ -271,7 +297,7 @@ export function LibraryPage() {
           {filteredDocs.map((doc) => (
             <article
               key={doc.id}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+              className="group flex flex-col overflow-hidden rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 shadow-sm backdrop-blur-sm transition hover:-translate-y-0.5 hover:shadow-md dark:border-[#1E3A5F] dark:bg-[#0E2038]/95"
             >
               {/* Thumbnail */}
               <Link

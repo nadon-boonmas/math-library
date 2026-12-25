@@ -127,7 +127,7 @@ export function FormulasPage() {
           </p>
         </div>
 
-        <div className="flex items-center rounded-xl border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900">
+        <div className="flex items-center rounded-xl border border-[#E4DFD1] bg-[#FFFDF8] px-3 py-2 shadow-sm dark:border-[#1E3A5F] dark:bg-[#0E2038]">
           <Search className="mr-2 h-4 w-4 text-slate-400" />
           <input
             type="text"
@@ -143,7 +143,7 @@ export function FormulasPage() {
         {filteredGroups.map((group) => (
           <section
             key={group.category}
-            className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
+            className="rounded-2xl border border-[#E4DFD1] bg-[#FFFDF8]/95 p-5 shadow-sm backdrop-blur-sm transition-colors duration-300 dark:border-[#1E3A5F] dark:bg-[#0E2038]/95"
           >
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
               {group.emoji} {group.category}
@@ -152,7 +152,7 @@ export function FormulasPage() {
               {group.items.map((item) => (
                 <div
                   key={item.label}
-                  className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 dark:border-slate-800 dark:bg-slate-950/60"
+                  className="rounded-xl border border-[#E4DFD1]/80 bg-[#F3EFE4]/55 p-3.5 dark:border-[#1E3A5F] dark:bg-[#0B192D]/80"
                 >
                   <div className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">
                     {item.label}
