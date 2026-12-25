@@ -6,7 +6,6 @@ import {
   Filter,
   QrCode,
   Search,
-  Sparkles,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -158,11 +157,7 @@ export function LibraryPage() {
         </svg>
 
         <div className="relative z-10 max-w-2xl">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm dark:bg-sky-400/15 dark:text-sky-200">
-            <Sparkles className="h-3.5 w-3.5" />
-            เปิดอ่านและดาวน์โหลดฟรี ไม่ต้องล็อกอิน
-          </div>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-4xl">
+          <h1 className="text-2xl font-bold tracking-tight sm:text-4xl">
             คลังเอกสารคณิตศาสตร์ ม.1 – ม.6
           </h1>
           <p className="mt-2 text-sm text-indigo-100 dark:text-sky-100/80 sm:text-base">
