@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Building2,
   Calculator,
   ChevronDown,
   Lock,
@@ -42,13 +43,17 @@ export function Navbar({ darkMode, onToggleDark }: NavbarProps) {
   }, []);
 
   const navItems = [
-    { to: '/', label: 'คลังเอกสาร', icon: BookOpen },
+    { to: '/', label: 'เกี่ยวกับเว็บไซต์', icon: Building2 },
+    { to: '/library', label: 'คลังเอกสาร', icon: BookOpen },
     { to: '/formulas', label: 'สูตรอ้างอิง', icon: Calculator },
     ...(isAdmin ? [{ to: '/admin', label: 'ผู้สอน (Admin)', icon: Lock }] : []),
   ];
 
   const isActive = (path: string) => {
-    if (path === '/') return location.pathname === '/' || location.pathname.startsWith('/doc/');
+    if (path === '/') return location.pathname === '/';
+    if (path === '/library') {
+      return location.pathname === '/library' || location.pathname.startsWith('/doc/');
+    }
     return location.pathname.startsWith(path);
   };
 

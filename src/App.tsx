@@ -8,6 +8,7 @@ import { Navbar } from './components/Navbar';
 import { ProfileModal } from './components/ProfileModal';
 import { AuthProvider } from './contexts/AuthContext';
 import { AdminPage } from './pages/AdminPage';
+import { AboutPage } from './pages/AboutPage';
 import { DocumentPage } from './pages/DocumentPage';
 import { FormulasPage } from './pages/FormulasPage';
 import { LibraryPage } from './pages/LibraryPage';
@@ -113,7 +114,8 @@ export function App() {
           <Navbar darkMode={darkMode} onToggleDark={handleToggleDark} />
           <main className="relative z-0 flex-1">
             <Routes>
-              <Route path="/" element={<LibraryPage />} />
+              <Route path="/" element={<AboutPage />} />
+              <Route path="/library" element={<LibraryPage />} />
               <Route path="/doc/:id" element={<DocumentPage />} />
               <Route path="/formulas" element={<FormulasPage />} />
               <Route path="/admin" element={<AdminPage />} />

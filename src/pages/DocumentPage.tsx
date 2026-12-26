@@ -205,7 +205,7 @@ export function DocumentPage() {
           {error || 'ไม่พบเอกสาร'}
         </p>
         <Link
-          to="/"
+          to="/library"
           className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -222,7 +222,7 @@ export function DocumentPage() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <Link
-              to="/"
+              to="/library"
               className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:underline dark:text-sky-400"
             >
               <ArrowLeft className="h-3.5 w-3.5" />

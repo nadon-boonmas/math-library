@@ -672,7 +672,7 @@ export function AdminPage() {
           </p>
           <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
             <Link
-              to="/"
+              to="/library"
               className="rounded-xl bg-indigo-600 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-indigo-700 dark:bg-sky-500 dark:text-slate-950"
             >
               กลับไปคลังเอกสาร

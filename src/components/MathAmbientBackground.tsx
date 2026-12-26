@@ -8,7 +8,7 @@ interface MathAmbientBackgroundProps {
 /**
  * Ambient mathematical graph paper / blueprint background.
  * Prominently displays subtle slow-rotating geometric & Golden Ratio motifs on
- * Library (/) and Formulas (/formulas) pages, and dims them on Document/Admin
+ * About, Library, and Formulas pages, and dims them on Document/Admin
  * pages for distraction-free reading and management.
  */
 export function MathAmbientBackground({
@@ -17,7 +17,9 @@ export function MathAmbientBackground({
 }: MathAmbientBackgroundProps) {
   const location = useLocation();
   const isShowcasePage =
-    location.pathname === '/' || location.pathname.startsWith('/formulas');
+    location.pathname === '/' ||
+    location.pathname === '/library' ||
+    location.pathname.startsWith('/formulas');
 
   // Subtle 15° rotation step each time theme toggles for tactile feedback
   const toggleStepAngle = transitionCount * 15;
